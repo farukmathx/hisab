@@ -12,7 +12,7 @@ create policy own_read on public.push_subs for select to authenticated using ((s
 create policy own_delete on public.push_subs for delete to authenticated using ((select auth.uid()) = user_id);
 create policy own_all on public.push_plan for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 revoke all on public.shards, public.push_subs, public.push_plan from anon;
-grant select, insert, update on public.shards to authenticated; grant select, delete on public.push_subs to authenticated; grant select, insert, update on public.push_plan to authenticated;
+grant select, insert, update on public.shards to authenticated; grant select, delete on public.push_subs to authenticated; grant select, insert, update on public.push_plan to authenticated; grant select, delete on public.push_subs to service_role;
 
 -- merge only the changed records, in one step; a null removes a record
 create function public.merge_shard(p_id text, p_items jsonb) returns void language plpgsql security invoker set search_path = '' as $$
@@ -23,7 +23,7 @@ declare gone text[] := array(select key from jsonb_each(p_items) where value = '
 
 -- server settings that no visitor can read
 create schema if not exists private; revoke all on schema private from public, anon, authenticated;
-create table private.config (k text primary key, v text not null);
+create table private.config (k text primary key, v text not null); alter table private.config enable row level security;
 insert into private.config values ('cron', encode(extensions.gen_random_bytes(24), 'hex'));
 create function public.push_key() returns text language sql stable security definer set search_path = '' as $$ select v from private.config where k = 'vapid_public' $$;
 create function public.save_push(p_endpoint text, p_p256dh text, p_auth text) returns void language plpgsql security definer set search_path = '' as $$ begin
