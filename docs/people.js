@@ -7,8 +7,11 @@ const last = (l, n) => l[l.length - 1 - (n || 0)];
 
 /* payments made in one go for several months are kept together by g */
 H.payGroups = (M, list) => { const m = new Map(); [...list].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.c || 0) - (b.c || 0) || (a.mon < b.mon ? -1 : 1)).forEach(x => { const k = x.g || x.id; m.has(k) ? m.get(k).push(x) : m.set(k, [x]); }); return [...m.values()].map(l => ({ id: l[0].id, date: l[0].date, amt: l.reduce((a, x) => a + x.amt, 0), l, pm: l[0].pm, note: [...new Set(l.map(x => x.note).filter(Boolean))].join('\n') })); };
-const record = (M, id) => { const ms = M.mems.filter(m => m.stu === id), inv = ms.flatMap(m => M.memInvs(m)).sort((a, b) => a.mon < b.mon ? -1 : a.mon > b.mon ? 1 : 0), pays = H.payGroups(M, M.txs.filter(x => x.t === 'tui' && x.stu === id)), left = {}; pays.forEach(p => { const ks = new Set(p.l.map(x => x.mem + '|' + x.mon)); p.l.forEach(x => left[x.mem + '|' + x.mon] = (left[x.mem + '|' + x.mon] || 0) + x.amt); p.left = [...ks].reduce((a, k) => { const [mem, mon] = k.split('|'), i = M.invoice(M.S.mem[mem], mon); return a + Math.max(0, i.fee - left[k]); }, 0); }); return { s: M.S.stu[id], ms, inv, pays, fee: inv.reduce((a, i) => a + i.fee, 0), paid: pays.reduce((a, p) => a + p.amt, 0), due: inv.reduce((a, i) => a + i.due, 0) }; };
+const record = (M, id) => { const ms = M.mems.filter(m => m.stu === id), inv = ms.flatMap(m => M.memInvs(m)).sort((a, b) => a.mon < b.mon ? -1 : a.mon > b.mon ? 1 : 0), pays = H.payGroups(M, M.txs.filter(x => x.t === 'tui' && x.stu === id)); let sum = 0;
+  /* after each payment: every fee up to that month, less everything paid so far */
+  pays.forEach(p => { sum += p.amt; const upto = p.l.reduce((a, x) => x.mon > a ? x.mon : a, H.monOf(p.date)); p.left = Math.max(0, inv.reduce((a, i) => a + (i.mon <= upto ? i.fee : 0), 0) - sum); }); return { s: M.S.stu[id], ms, inv, pays, fee: inv.reduce((a, i) => a + i.fee, 0), paid: pays.reduce((a, p) => a + p.amt, 0), due: inv.reduce((a, i) => a + i.due, 0) }; };
 
+H.studentRecord = record;
 H.stamp = () => { const d = new Date(), h = d.getHours(); return `${H.date(H.iso(d))}, ${h % 12 || 12}:${H.pad(d.getMinutes())} ${h < 12 ? 'AM' : 'PM'}`; };
 /* the student's sheet: figures, every payment with its note, then every month */
 H.studentPdf = async (M, id) => H.pdfFile(await (async () => {
