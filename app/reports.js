@@ -140,6 +140,7 @@ H.allSheets = (M, yr, full) => {
     { ...H.runReport(M, 'accounts', c), title: 'Accounts' },
     { title: 'Attendance', sub: span, cols: cols('Date|Batch|Present|Late|Absent|Who was absent'), rows: Object.values(M.S.att || {}).filter(x => x.date >= c.from && x.date <= c.to && M.S.bat[x.bat]).sort((a, b) => a.date < b.date ? 1 : -1).map(x => { const v = Object.entries(x.m), k = t => v.filter(e => e[1] === t); return [H.date(x.date), M.S.bat[x.bat].name, String(v.length - k('a').length), String(k('l').length), String(k('a').length), k('a').map(e => (M.S.stu[(M.S.mem[e[0]] || {}).stu] || {}).name).filter(Boolean).join(', ')]; }) },
     { title: 'Savings goals', sub: now, cols: cols('Goal|By|Target:m|Saved:m|Still needed:m'), rows: M.goals.map(g => [g.name, g.date ? H.date(g.date) : '', g.target || 0, g.saved, g.left]) },
+    { title: 'Good deeds', sub: span, cols: cols('Date|What I did|Notes'), rows: Object.values(M.S.good).filter(g => g.date >= c.from && g.date <= c.to).sort((a, b) => a.date < b.date ? 1 : -1).map(g => [H.date(g.date), g.title, g.note || '']) },
     { title: 'Debts and lending', sub: now, cols: cols('Person|Type|Date|Return by|Amount:m|Returned:m|Left:m'), rows: M.debts.map(d => [d.person, d.t === 'borrow' ? 'I borrowed' : 'I lent', H.date(d.date), d.due ? H.date(d.due) : '', d.amt, d.paid, d.left]) }];
   return out.filter(r => r.rows.length);
 };

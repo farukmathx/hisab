@@ -18,6 +18,7 @@
      bud  budgets           id = month without dash, or 'def', {tot,cats:{}}
      goal savings goals     {id,name,target,date,open,arch}
      rec  recurring         {id,type,amt,cat,sub,acc,desc,freq,next,on}
+     doc  files on their own {id,title,date,note,files}     good  good deeds without money {id,title,date,note}
      set  settings          'prefs', 'dismiss' */
 globalThis.H = globalThis.H || {};
 if (!H.tr) { H.tr = H.tv = s => s; H.dg = String; globalThis.say = (s, ...v) => s.reduce((a, b, i) => a + (i ? v[i - 1] ?? '' : '') + b, ''); }
@@ -33,7 +34,7 @@ const clampDay = (m, d) => m + '-' + pad(Math.min(Math.max(1, d), dim(m)));
 const addDays = (s, n) => { const d = mk(s); d.setDate(d.getDate() + n); return iso(d); };
 const days = (a, b) => Math.round((mk(b) - mk(a)) / 864e5);
 const monsBetween = (a, b) => { const o = []; for (let m = a; m <= b && o.length < 600; m = addMon(m, 1)) o.push(m); return o; };
-const KINDS = ['acc', 'cat', 'tx', 'bat', 'stu', 'mem', 'inv', 'bud', 'goal', 'rec', 'set', 'att', 'doc'];
+const KINDS = ['acc', 'cat', 'tx', 'bat', 'stu', 'mem', 'inv', 'bud', 'goal', 'rec', 'set', 'att', 'doc', 'good'];
 const empty = () => Object.fromEntries(KINDS.map(k => [k, {}]));
 
 /* ---------- defaults (kept in code; only changes are saved) ---------- */
@@ -53,6 +54,7 @@ const EXP = [
   ['fin', 'Financial Expenses', 'fin', 'Loan Repayment|Debt Payment|Bank Charges|Financial Fees|Other Financial Expenses'],
   ['save', 'Savings & Investments', 'pig', 'Emergency Fund|Personal Savings|Bank Savings|DPS|FDR|Investment|Other Savings'],
   ['social', 'Gifts & Social', 'gift', 'Gifts|Donations:heart|Social Events|Weddings|Family Occasions'],
+  ['charity', 'Charity', 'heart', 'Sadaqah:heart|Helping People:hands|Mosque / Madrasa:book|Zakat:fin|Orphans & the Poor:users|Feeding Others:food|Fitra:gift|Other Charity'],
   ['misc', 'Other Expenses', 'other', 'Miscellaneous|Unexpected Expenses:warn|Other']];
 const CAT = [];
 INC.forEach(([id, name, icon], i) => CAT.push({ id, type: 'inc', name, icon, n: i }));
