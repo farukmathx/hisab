@@ -17,21 +17,36 @@ const quick = M => {
   ['transport-rickshaw', 'food-tea', 'food-burger', 'food-naanroti', 'edu-photocopyphotostat', 'home-mobilerecharge', 'transport-bus', 'food-snacks'].forEach(i => top.length < 8 && !top.includes(i) && M.cat[i] && !M.cat[i].arch && top.push(i));
   return top;
 };
+/* a new category name, written right where it is needed */
+const NewName = ({ M, type = 'exp', name = '', group, onDone, onClose }) => {
+  const [n, setN] = useState(name), [g, setG] = useState(group || 'misc'), [err, setErr] = useState(''), inc = type === 'inc';
+  const add = () => {
+    const v = n.trim().slice(0, 40); if (!v) return setErr('Write the name');
+    const same = M.cats.find(c => c.type === type && (inc ? !c.parent : c.parent) && [c.name, H.tr(c.name)].some(x => x.toLowerCase() === v.toLowerCase()) && (inc || !(M.cat[c.parent] || {}).arch));
+    if (same && same.id === 'tuition') return setErr('This name is already used here');
+    if (same) { if (same.arch) H.store.put([['cat', same.id, { ...same, arch: false }]]); return onDone(same.parent || same.id, same.parent ? same.id : ''); }
+    const id = H.id(); H.store.put([['cat', id, { name: v, type, icon: inc ? 'wallet' : (M.cat[g] || {}).icon || 'star', ...(inc ? {} : { parent: g }), ne: false, ff: false }]]); H.toast(say`${v} added to the list`); inc ? onDone(id, '') : onDone(g, id);
+  };
+  return html`<div class="note newn"><${Field} label="New name"><${Text} autoFocus=${true} maxLength="40" value=${n} onChange=${v => { setN(v); setErr(''); }} placeholder=${H.tr(inc ? 'Book sales' : 'Shoe repair')} onKeyDown=${e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} /><//>
+    ${inc ? null : html`<${Field} label="Which group?"><${Select} value=${g} onChange=${setG} opts=${M.parents('exp').filter(p => p.id !== 'save').map(p => [p.id, p.name])} /><//>`}
+    ${err ? html`<p class="err" role="alert">${err}</p>` : null}<div class="btns"><${Btn} kind="pri" onClick=${add}>Add<//><${Btn} onClick=${onClose}>Cancel<//></div></div>`;
+};
 const CatPick = ({ M, onPick, onClose }) => {
-  const [q, setQ] = useState(''), [op, setOp] = useState(''), k = q.trim().toLowerCase();
+  const [nw, setNw] = useState(false), [q, setQ] = useState(''), [op, setOp] = useState(''), k = q.trim().toLowerCase();
   const hit = k ? M.cats.filter(c => c.type === 'exp' && !c.arch && c.parent && !(M.cat[c.parent] || {}).arch && (c.name.toLowerCase().includes(k) || H.tr(c.name).includes(k) || M.catName(c.parent).toLowerCase().includes(k))) : null;
   const chip = c => html`<button type="button" class="chip" key=${c.id} onClick=${() => onPick(c.parent || c.id, c.parent ? c.id : '')}>${c.name}</button>`;
   return html`<div class="cpick"><div class="srch"><${Icon} n="search" s=${18} /><input type="search" placeholder="Search categories" value=${q} onChange=${e => setQ(e.target.value)} aria-label="Search categories" /><button type="button" class="link" onClick=${onClose}>Back</button></div>
-    ${hit ? html`<div class="chips">${hit.map(chip)}${!hit.length ? html`<p class="mut">Nothing matches. You can add categories in Settings.</p>` : null}</div>` : M.parents('exp').map(p => html`<div key=${p.id}><button type="button" class="item" aria-expanded=${op === p.id} onClick=${() => setOp(op === p.id ? '' : p.id)}><${H.Ico} n=${p.icon} /><span class="im"><b>${p.name}</b></span><${Icon} n=${op === p.id ? 'minus' : 'plus'} s=${18} /></button>${op === p.id ? html`<div class="chips in">${M.subs(p.id).map(chip)}${chip({ ...p, name: 'General ' + p.name })}</div>` : null}</div>`)}</div>`;
+    ${nw ? html`<${NewName} M=${M} name=${q.trim()} group=${op} onDone=${onPick} onClose=${() => setNw(false)} />` : html`<${Btn} kind="wide" icon="plus" onClick=${() => setNw(true)}>${q.trim() ? say`Add “${q.trim()}” as a new name` : H.tr('Write a new name')}<//>`}
+    ${hit ? html`<div class="chips">${hit.map(chip)}${!hit.length ? html`<p class="mut">Nothing matches. Use the button above to add it.</p>` : null}</div>` : M.parents('exp').map(p => html`<div key=${p.id}><button type="button" class="item" aria-expanded=${op === p.id} onClick=${() => setOp(op === p.id ? '' : p.id)}><${H.Ico} n=${p.icon} /><span class="im"><b>${p.name}</b></span><${Icon} n=${op === p.id ? 'minus' : 'plus'} s=${18} /></button>${op === p.id ? html`<div class="chips in">${M.subs(p.id).map(chip)}${chip({ ...p, name: 'General ' + p.name })}</div>` : null}</div>`)}</div>`;
 };
 
 /* ---- income / expense / transfer ---- */
 S.tx = ({ M, id, dup, t: t0, cat, acc }) => {
   const src = M.S.tx[id || dup], isNew = !id;
   const [f, up] = useForm(() => src ? { ...src, amt: show(src.amt), date: dup ? M.today : src.date } : { t: t0 || 'exp', amt: '', cat: cat || (t0 === 'inc' ? 'salary' : ''), sub: '', acc: acc || lastAcc(M), to: '', date: M.today });
-  const [pick, setPick] = useState(false), [more, setMore] = useState(!!(src && (src.desc || src.note))), [err, setErr] = useState(''), [stay, setStay] = useState(false), [files, setFiles] = useState(id && src.files || []);
+  const [pick, setPick] = useState(false), [nn, setNn] = useState(false), [more, setMore] = useState(!!(src && (src.desc || src.note))), [err, setErr] = useState(''), [stay, setStay] = useState(false), [files, setFiles] = useState(id && src.files || []), named = (p, s) => { up({ cat: p, sub: s }); setNn(false); setErr(''); };
   const c = M.cat[f.sub] || M.cat[f.cat], tab = f.t;
-  const swap = t => { up({ t, cat: t === 'inc' ? 'salary' : '', sub: '' }); setErr(''); };
+  const swap = t => { up({ t, cat: t === 'inc' ? 'salary' : '', sub: '' }); setNn(false); setErr(''); };
   const save = again => {
     const amt = H.parse(f.amt), e = need(f.amt) || (tab !== 'trf' && !f.cat ? 'Choose a category' : '') || (tab === 'trf' && !f.to ? 'Choose the account the money goes to' : '') || (tab === 'trf' && f.to === f.acc ? 'Choose two different accounts' : '') || (!f.date || f.date > MAXD() ? 'Choose a valid date' : '');
     if (e) return setErr(e);
@@ -43,13 +58,13 @@ S.tx = ({ M, id, dup, t: t0, cat, acc }) => {
     if (again) { up({ amt: '', desc: '', note: '' }); setFiles([]); setErr(''); setMore(false); } else H.close();
   };
   if (pick) return html`<${Sheet} title="Category"><${CatPick} M=${M} onClose=${() => setPick(false)} onPick=${(p, s) => { up({ cat: p, sub: s }); setPick(false); setErr(''); }} /><//>`;
-  const q = quick(M); if (f.sub && !q.includes(f.sub)) q.unshift(f.sub);
+  const q = quick(M); if (f.sub && M.cat[f.sub] && !q.includes(f.sub)) q.unshift(f.sub);
   return html`<${Sheet} title=${id ? 'Edit entry' : 'Add entry'} onSave=${() => save()} extra=${isNew && tab === 'exp' ? html`<${Btn} onClick=${() => save(true)}>Save, add another<//>` : null}>
     ${isNew ? html`<${Seg} label="Type" value=${tab} onChange=${swap} opts=${[['exp', 'Expense'], ['inc', 'Income'], ['trf', 'Transfer']]} />` : null}
     <${MoneyIn} big auto=${true} aria-label="Amount" value=${f.amt} onChange=${v => up('amt', v)} />
-    ${tab === 'exp' ? html`<div class="chips" role="group" aria-label="Category">${q.slice(0, 9).map(i => html`<button type="button" class="chip" key=${i} aria-pressed=${f.sub === i} onClick=${() => { up({ sub: i, cat: M.cat[i].parent }); setErr(''); }}><span class="ci" style=${{ color: H.hue(M.cat[i].icon) }}><${Icon} n=${M.cat[i].icon} s=${17} /></span>${M.cat[i].name}</button>`)}${f.cat && !f.sub ? html`<button type="button" class="chip" aria-pressed="true">${M.catName(f.cat)}</button>` : null}<button type="button" class="chip all" onClick=${() => setPick(true)}>All categories</button></div>` : null}
+    ${tab === 'exp' ? html`<div class="chips" role="group" aria-label="Category">${q.slice(0, 9).map(i => html`<button type="button" class="chip" key=${i} aria-pressed=${f.sub === i} onClick=${() => { up({ sub: i, cat: M.cat[i].parent }); setErr(''); }}><span class="ci" style=${{ color: H.hue(M.cat[i].icon) }}><${Icon} n=${M.cat[i].icon} s=${17} /></span>${M.cat[i].name}</button>`)}${f.cat && !f.sub ? html`<button type="button" class="chip" aria-pressed="true">${M.catName(f.cat)}</button>` : null}<button type="button" class="chip all" onClick=${() => setPick(true)}>All categories</button>${nn ? null : html`<button type="button" class="chip all new" onClick=${() => setNn(true)}><${Icon} n="plus" s=${17} />${H.tr('Write a new name')}</button>`}</div>${nn ? html`<${NewName} M=${M} group=${f.cat !== 'save' && f.cat} onDone=${named} onClose=${() => setNn(false)} />` : null}` : null}
     ${tab === 'exp' && f.cat === 'save' ? html`<div class="note"><p>This is recorded as savings, not as an expense. It leaves your spending money but still belongs to you.</p><${Toggle} on=${stay} onChange=${setStay} label="Keep it in the same account" sub="Only set it aside; the account balance stays the same" /></div>` : null}
-    ${tab === 'inc' ? html`<div class="two"><${Field} label="Category"><${Select} value=${f.cat} onChange=${v => up('cat', v)} opts=${M.parents('inc').filter(c => c.id !== 'tuition' || f.cat === 'tuition').map(c => [c.id, c.name])} /><//><${Field} label="Source name"><${Text} value=${f.src} onChange=${v => up('src', v)} placeholder="School or person" /><//></div>${isNew ? html`<p class="mut">Batch and student fees are recorded with <button type="button" class="link" onClick=${() => { H.close(); H.open('pay'); }}>Record tuition payment</button>, so they reach income once only.</p>` : null}` : null}
+    ${tab === 'inc' ? html`<div class="two"><${Field} label="Category"><${Select} value=${f.cat} onChange=${v => up('cat', v)} opts=${M.parents('inc').filter(c => c.id !== 'tuition' || f.cat === 'tuition').map(c => [c.id, c.name])} /><//><${Field} label="Source name"><${Text} value=${f.src} onChange=${v => up('src', v)} placeholder="School or person" /><//></div>${nn ? html`<${NewName} M=${M} type="inc" onDone=${named} onClose=${() => setNn(false)} />` : html`<button type="button" class="chip all new" onClick=${() => setNn(true)}><${Icon} n="plus" s=${17} />${H.tr('Write a new name')}</button>`}${isNew ? html`<p class="mut">Batch and student fees are recorded with <button type="button" class="link" onClick=${() => { H.close(); H.open('pay'); }}>Record tuition payment</button>, so they reach income once only.</p>` : null}` : null}
     <div class="two"><${Field} label=${tab === 'trf' ? 'From account' : tab === 'inc' ? 'Received in' : 'Paid from'}><${Select} value=${f.acc} onChange=${v => up({ acc: v, pm: '' })} opts=${accOpts(M, f.acc)} /><//>
     ${tab === 'trf' ? html`<${Field} label="To account"><${Select} none="Choose" value=${f.to} onChange=${v => up('to', v)} opts=${accOpts(M, f.to).filter(o => o[0] !== f.acc)} /><//>` : null}
     <${Field} label="Date"><${DateIn} value=${f.date} max=${MAXD()} onChange=${v => up('date', v)} /><//></div>
