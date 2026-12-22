@@ -1,0 +1,28 @@
+const A=require('assert');require('/home/claude/hisab/core.js');require('/home/claude/hisab/sample.js');
+const T='2026-12-22',S=H.empty();const tx=(id,x)=>S.tx[id]={id,...x};const M=()=>H.model(S,T);
+S.acc.cash={id:'cash',open:100000};
+tx('s',{t:'inc',cat:'salary',amt:2000000,acc:'bank',date:'2026-12-01'});
+S.bat.b1={id:'b1',name:'C8'};S.bat.b2={id:'b2',name:'Special'};S.stu.a={id:'a',name:'A'};S.stu.b={id:'b',name:'B'};
+S.mem.m1={id:'m1',stu:'a',bat:'b1',dueDay:10,fees:[{from:'2026-10',fee:150000}],spans:[{from:'2026-10',to:null}]};
+S.mem.m2={id:'m2',stu:'a',bat:'b2',dueDay:31,fees:[{from:'2026-11',fee:100000}],spans:[{from:'2026-11',to:null}]};
+S.mem.m3={id:'m3',stu:'b',bat:'b1',dueDay:10,fees:[{from:'2026-12',fee:300000}],spans:[{from:'2026-12',to:null}]};
+let m=M();A.equal(m.month('2026-12').inc,2000000,'unpaid not income');A.equal(m.allDue().reduce((s,i)=>s+i.due,0),150000*3+200000+300000);
+const pay=(id,mem,mon,amt,date)=>tx(id,{t:'tui',mem,stu:S.mem[mem].stu,bat:S.mem[mem].bat,mon,amt,acc:'cash',date});
+pay('p1','m3','2026-12',100000,'2026-12-05');m=M();let i=m.invoice(S.mem.m3,'2026-12');A.equal(i.due,200000);A.equal(i.status,'Overdue');A(i.partial);A.equal(m.month('2026-12').tui,100000);
+pay('p2','m3','2026-12',100000,'2026-12-06');pay('p3','m3','2026-12',100000,'2026-12-07');m=M();A.equal(m.invoice(S.mem.m3,'2026-12').status,'Paid');A.equal(m.month('2026-12').inc,2300000);
+A.equal(m.invoice(S.mem.m2,'2026-12').status,'Unpaid');pay('p4','m2','2026-12',40000,'2026-12-07');m=M();A.equal(m.invoice(S.mem.m2,'2026-12').status,'Partially Paid');A.equal(m.invoice(S.mem.m1,'2026-12').paid,0,'batches separate');
+S.mem.m1.fees=H.setFee(S.mem.m1.fees,'2026-12',200000);m=M();A.equal(m.invoice(S.mem.m1,'2026-11').fee,150000);A.equal(m.invoice(S.mem.m1,'2026-12').fee,200000);
+let c=H.closeSpans(S.mem.m1,'2026-12','left');S.mem.m1=c;m=M();A.equal(m.invoice(c,'2027-01'),null);A.equal(m.invoice(c,'2026-11').due,150000);A(!H.isOpen(c));
+S.mem.m1=H.openSpan(c,'2027-02');A.equal(M().invoice(S.mem.m1,'2027-01'),null);A(M().invoice(S.mem.m1,'2027-02'));
+for(const b of['b1','b2']){const l=['2026-10','2026-11','2026-12'].flatMap(x=>M().invs(x,b));A.equal(M().roll(l).rec,Object.values(S.tx).filter(x=>x.t==='tui'&&x.bat===b).reduce((s,x)=>s+x.amt,0))}
+tx('e',{t:'exp',cat:'food',sub:'food-tea',amt:2000,acc:'cash',date:'2026-12-22'});tx('t',{t:'trf',amt:50000,acc:'cash',to:'bkash',date:'2026-12-22'});tx('v',{t:'sav',dir:'in',amt:70000,acc:'bank',date:'2026-12-22'});tx('v2',{t:'sav',dir:'in',stay:true,amt:30000,acc:'bank',date:'2026-12-22'});
+tx('d',{t:'borrow',person:'x',amt:500000,acc:'cash',date:'2026-12-22'});tx('d2',{t:'repay',debt:'d',amt:200000,acc:'cash',date:'2026-12-22'});tx('l',{t:'lend',person:'y',amt:10000,acc:'cash',date:'2026-12-22'});tx('j',{t:'adj',amt:-1000,acc:'cash',date:'2026-12-22'});
+const recon=(m)=>{const a=m.sum('0000','9999'),open=m.accs.reduce((s,x)=>s+(x.open||0),0),adj=m.txs.filter(x=>x.t==='adj').reduce((s,x)=>s+x.amt,0);const pre=m.txs.filter(x=>x.pre).reduce((s,x)=>s+(x.t==='borrow'?x.amt:-x.amt),0);A.equal(m.totalBal,open+a.inc-a.exp-a.sav+m.setAside+a.borrow-a.lend-a.repay+a.back+adj-pre,'reconcile')};
+m=M();let s=m.month('2026-12');A.equal(s.exp,2000);A.equal(s.inc,2340000);A.equal(s.sav,100000);A.equal(m.st.bkash.bal,50000);A.equal(m.debt.d.left,300000);A.equal(m.available,m.totalBal-30000);recon(m);
+delete S.tx.p2;m=M();A.equal(m.invoice(S.mem.m3,'2026-12').due,100000);A.equal(m.month('2026-12').inc,2240000);recon(m);
+A.deepEqual(H.occurrences({next:'2026-01-31',day:31,freq:'monthly'},'2026-04-30'),['2026-01-31','2026-02-28','2026-03-31','2026-04-30']);
+S.rec.r={id:'r',type:'exp',amt:5,cat:'home',freq:'monthly',day:5,next:'2026-11-05',acc:'cash'};m=M();A.equal(m.dueRec.length,2);tx(m.dueRec[0].id,{t:'exp',cat:'home',amt:5,acc:'cash',date:'2026-11-05'});A.equal(M().dueRec.length,1,'no duplicate post');
+S.bud['202612']={cats:{food:2200},tot:0};A.equal(M().budgetRows('2026-12').rows[0].lvl,2);
+S.cat['food-tea']={id:'food-tea',name:'Cha',arch:true};A.equal(M().month('2026-12').subBy['food-tea'],2000);A.equal(M().catName('food-tea'),'Cha');
+const D=H.model(H.sample(T),T);recon(D);console.log('sample',H.money(D.available),D.txs.length,Object.values(D.st).map(x=>H.money(x.bal)).join(' '));D.insights('2026-12').forEach(x=>console.log('-',x.tone,x.text));D.notes().forEach(x=>console.log('*',x.text));console.log(D.health('2026-12').label);
+console.log('ENGINE OK');
