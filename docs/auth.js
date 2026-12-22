@@ -90,5 +90,11 @@ const PushCard = ({ M, set }) => { const [on, setOn] = useState(null); useEffect
 /* links from confirmation and password emails arrive in the address */
 const q = new URLSearchParams(location.hash.slice(1)); if (q.get('access_token')) { keep({ access_token: q.get('access_token'), refresh_token: q.get('refresh_token'), expires_in: +q.get('expires_in') }); recover = q.get('type') === 'recovery'; history.replaceState(null, '', here); }
 H.auth = { file, ok: () => !!S && !recover, Login, Account, PushCard, ready: (async () => { if (S && !S.uid) try { const u = await api('/auth/v1/user'); S.uid = u.id; S.email = u.email; LS.set(SK, S); } catch { keep(null); } if (S && !recover) H.remote = remote(S.uid); })() };
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+/* updates: looked for on every opening and return; the page reloads itself, but never over an open form */
+if ('serviceWorker' in navigator) {
+  const sw = navigator.serviceWorker; let last = Date.now(), due = false;
+  const swap = () => { if (H.U.sheets.some(s => s.k !== 'nudge') || H.U.ask) return setTimeout(swap, 1000); location.reload(); };
+  sw.addEventListener('message', e => { if (e.data !== 'hisab-new') return; e.ports[0] && e.ports[0].postMessage(1); if (!due) { due = true; swap(); } });
+  sw.register('sw.js', { updateViaCache: 'none' }).then(r => { const look = () => { if (!document.hidden && Date.now() - last > 60000) { last = Date.now(); r.update().catch(() => { }); } }; document.addEventListener('visibilitychange', look); setInterval(look, 600000); }).catch(() => { });
+}
 }
