@@ -140,6 +140,41 @@ S.student = ({ M, id, bat }) => {
     ${how === 'new' ? html`<div class="two"><${Field} label="Class"><${Text} value=${f.cls} onChange=${v => up('cls', v)} /><//><${Field} label="Subject"><${Text} value=${f.subj} onChange=${v => up('subj', v)} /><//><${Field} label="School (optional)"><${Text} value=${f.school} onChange=${v => up('school', v)} /><//><${Field} label="Guardian (optional)"><${Text} value=${f.guard} onChange=${v => up('guard', v)} /><//><${Field} label="Guardian phone (optional)"><${Text} value=${f.phone} onChange=${v => up('phone', v)} inputMode="tel" /><//><${Field} label="Notes" wide=${true}><${Text} area=${true} value=${f.note} onChange=${v => up('note', v)} /><//></div>` : null}
     ${err ? html`<p class="err" role="alert">${err}</p>` : null}<//>`;
 };
+/* the whole batch on one screen: names and fees */
+const blankRows = n => Array.from({ length: n }, () => ({ k: H.id(), name: '', fee: '' }));
+S.roster = ({ M, bat }) => {
+  const b = M.S.bat[bat], [name, setName] = useState(b.name), [fee, setFee] = useState(b.fee ? show(b.fee) : ''), [err, setErr] = useState('');
+  const [R, setR] = useState(() => { const old = M.mems.filter(m => m.bat === bat && H.isOpen(m)).map(m => ({ k: m.id, m, name: M.S.stu[m.stu].name, fee: show(H.feeAt(m, M.mon)) })).sort((x, y) => x.name.localeCompare(y.name)); return [...old, ...blankRows(Math.max(10 - old.length, 3))]; });
+  const set = (k, p) => setR(R.map(r => r.k === k ? { ...r, ...p } : r));
+  const save = () => {
+    const n = name.trim(), bf = H.parse(fee || '0'), ch = []; if (!n) return setErr('Give the batch a name'); if (isNaN(bf)) return setErr('Enter the monthly fee as a number');
+    if (M.bats.some(x => x.id !== bat && !x.arch && x.name.toLowerCase() === n.toLowerCase())) return setErr('Another active batch already has this name');
+    if (R.some(r => (r.name.trim() || r.m) && isNaN(H.parse(r.fee || '0')))) return setErr('Enter the monthly fee as a number');
+    const lost = R.find(r => r.m && !r.name.trim() && M.txs.some(x => x.t === 'tui' && x.mem === r.m.id)); if (lost) return setErr(say`${M.S.stu[lost.m.stu].name} has paid fees, so the name cannot be cleared. Archive the student instead.`);
+    if (n !== b.name || bf !== (b.fee || 0)) ch.push(['bat', bat, { ...b, name: n, fee: bf }]);
+    const put = same => {
+      for (const r of R) {
+        const t = r.name.trim(), f = r.fee === '' ? bf : H.parse(r.fee);
+        if (r.m) {
+          const s = M.S.stu[r.m.stu];
+          if (!t) { ch.push(['mem', r.m.id, null]); if (!M.mems.some(m => m.stu === s.id && m.id !== r.m.id)) ch.push(['stu', s.id, null]); continue; }
+          if (t !== s.name) ch.push(['stu', s.id, { ...s, name: t }]);
+          if (f !== H.feeAt(r.m, M.mon)) ch.push(['mem', r.m.id, { ...r.m, fees: H.setFee(r.m.fees, M.mon, f) }]);
+        } else if (t) {
+          const old = same && twin(t), k = old ? old.id : H.id(); if (!old) ch.push(['stu', k, { name: t, cls: b.cls || '', subj: b.subj || '' }]);
+          ch.push(['mem', H.id(), { stu: k, bat, dueDay: +M.prefs.dueDay, join: M.today, fees: [{ from: M.mon, fee: f }], spans: [{ from: M.mon, to: null }] }]);
+        }
+      }
+      if (ch.length) H.save(ch, 'List saved'); H.close();
+    };
+    const twin = t => M.stus.find(x => !x.arch && x.name.toLowerCase() === t.toLowerCase() && !M.mems.some(m => m.stu === x.id && m.bat === bat)), tw = R.filter(r => !r.m && r.name.trim() && twin(r.name.trim())).map(r => r.name.trim());
+    tw.length ? H.ask({ title: 'Is this the same student?', text: say`Already in another batch: ${tw.join(', ')}.`, acts: [{ label: 'Yes, the same student', fn: () => put(true) }, { label: 'No, a different student', quiet: true, fn: () => put(false) }] }) : put(false);
+  };
+  return html`<${Sheet} title="Names and fees" onSave=${save} extra=${html`<${Btn} icon="plus" onClick=${() => setR([...R, ...blankRows(10)])}>10 more rows<//>`}><div class="two"><${Field} label="Batch name"><${Text} value=${name} onChange=${setName} /><//><${Field} label="Fee for everyone"><${MoneyIn} value=${fee} onChange=${setFee} /><//></div>
+    <p class="mut">Write one name on each line. Leave the fee empty if it is the same for everyone. Empty lines are not saved.</p>
+    <div class="rost">${R.map((r, i) => html`<div key=${r.k}><b>${H.dg(i + 1)}</b><${Text} aria-label="Student name" value=${r.name} onChange=${v => set(r.k, { name: v })} placeholder="Student name" /><${MoneyIn} aria-label="Monthly fee" value=${r.fee} onChange=${v => set(r.k, { fee: v })} placeholder=${fee || '0'} /></div>`)}</div>${err ? html`<p class="err" role="alert">${err}</p>` : null}<//>`;
+};
+H.starter = M => H.save(['Batch 1', 'Batch 2', 'Batch 3', 'Home tuition'].map(n => ['bat', H.id(), { name: H.tr(n), cls: '', subj: 'Mathematics', type: n === 'Home tuition' ? 'Home tuition' : 'Group batch', start: M.today, fee: 0 }]), 'Ready. Open a batch and write the names.');
 S.joinbatch = ({ M, stu }) => {
   const free = M.bats.filter(b => !b.arch && !M.mems.some(m => m.stu === stu && m.bat === b.id));
   const [f, up] = useForm(() => ({ bat: '', fee: '', join: M.today, dueDay: String(M.prefs.dueDay) })), [err, setErr] = useState('');

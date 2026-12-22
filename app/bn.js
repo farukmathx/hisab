@@ -1056,6 +1056,20 @@ Sign out? => লগআউট করবেন?
 Your records stay in your account. They are removed from this device. => হিসাব আপনার অ্যাকাউন্টে থাকবে। এই ফোন থেকে সরে যাবে।
 {0} entries have not been uploaded yet and would be lost. => {0}টি লেনদেন এখনও আপলোড হয়নি, লগআউট করলে হারাবে।
 You have not recorded anything today. Add it in a few seconds. => আজ কিছু লেখেননি। কয়েক সেকেন্ডে লিখে ফেলুন।
+Names and fees => নাম ও ফি
+Write names and fees => নাম ও ফি লিখুন
+Fee for everyone => সবার মাসিক ফি
+10 more rows => আরও ১০ লাইন
+Write one name on each line. Leave the fee empty if it is the same for everyone. Empty lines are not saved. => প্রতি লাইনে একজনের নাম লিখুন। ফি সবার সমান হলে পাশের ঘর খালি রাখুন। খালি লাইন জমা হবে না।
+{0} has paid fees, so the name cannot be cleared. Archive the student instead. => {0} ফি দিয়েছে, তাই নাম মোছা যাবে না। ছাত্রকে আর্কাইভ করুন।
+List saved => তালিকা জমা হয়েছে
+Already in another batch: {0}. => আগে থেকেই অন্য ব্যাচে আছে: {0}।
+Yes, the same student => হ্যাঁ, একই ছাত্র
+Batch 1 => ব্যাচ ১
+Batch 2 => ব্যাচ ২
+Batch 3 => ব্যাচ ৩
+Give me ready batches => তৈরি ব্যাচ নিন
+Ready. Open a batch and write the names. => তৈরি। এবার ব্যাচ খুলে নাম লিখুন।
 `.trim().split('\n').filter(l => l.includes(' => ')).map(l => { const i = l.indexOf(' => '); return [l.slice(0, i).trim(), l.slice(i + 4).trim()]; }));
 /* words joined to a value in code */
 H.BN_RULES = [[/^Class (\S+)$/, 'শ্রেণি $1'], [/^paid (.+)$/, 'দিয়েছে $1'], [/^due (.+)$/, 'শেষ তারিখ $1'], [/^kept in (.+)$/, '$1-এ রাখা'], [/^General (.+)$/, 'সাধারণ: $1'], [/^From (.+)$/, '$1 থেকে'], [/^To (.+)$/, '$1 পর্যন্ত'], [/^(.+) fee$/, '$1 মাসের ফি'], [/^(.+) budget$/, '$1 বাজেট'], [/^Year (.+)$/, '$1 সাল']];
