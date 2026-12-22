@@ -60,7 +60,7 @@ H.sheets.nudge = ({ M, i }) => {
 
 /* shown on every opening, and on coming back after ten minutes away; never over unfinished work */
 let hid = 0, shown = false;
-const show = () => { const st = H.store.st, M = H.M; if (!st.ready || st.demo || !M || !M.prefs.nudge || H.U.sheets.length || H.U.ask || document.hidden || H.auth && !H.auth.ok()) return false; H.open('nudge', { i: next() }); return true; };
+const show = () => { const st = H.store.st, M = H.M; if (!st.ready || st.demo || !M || H.U.sheets.length || H.U.ask || document.hidden || H.auth && !H.auth.ok()) return false; if (H.backupDue(M) && Date.now() - (LS.get('hisab:bklater') || 0) > 3 * 864e5) { H.open('bkup'); return true; } if (!M.prefs.nudge) return false; H.open('nudge', { i: next() }); return true; };
 H.nudgeStart = () => { if (!shown) { shown = true; setTimeout(show, 700); } };
 document.addEventListener('visibilitychange', () => { if (document.hidden) hid = Date.now(); else if (shown && hid && Date.now() - hid > 600000) setTimeout(show, 500); });
 /* one line for the phone notification, on Sundays and Thursdays */

@@ -55,10 +55,10 @@ H.csv = (cs, rows) => '\ufeff' + [cs.map(c => c.n + (c.t === 'p' ? ' (%)' : ''))
 
 /* a minimal .xlsx: stored zip + inline strings */
 const CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return b => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = t[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }; })();
-const zip = files => {
+const zip = (files, type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') => {
   const E = new TextEncoder(), out = [], dir = []; let at = 0; const u = (n, l) => Array.from({ length: l }, (_, i) => (n / 2 ** (8 * i)) & 255);
   for (const [name, txt] of files) { const n = E.encode(name), d = E.encode(txt), h = [...u(20, 2), ...u(0x800, 2), ...u(0, 2), ...u(0, 2), ...u(0x21, 2), ...u(CRC(d), 4), ...u(d.length, 4), ...u(d.length, 4), ...u(n.length, 2), ...u(0, 2)]; out.push(new Uint8Array([0x50, 0x4b, 3, 4, ...h]), n, d); dir.push(new Uint8Array([0x50, 0x4b, 1, 2, ...u(20, 2), ...h, ...u(0, 2), ...u(0, 2), ...u(0, 2), ...u(0, 4), ...u(at, 4)]), n); at += 30 + n.length + d.length; }
-  const ds = dir.reduce((s, x) => s + x.length, 0); return new Blob([...out, ...dir, new Uint8Array([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u(files.length, 2), ...u(files.length, 2), ...u(ds, 4), ...u(at, 4), 0, 0])], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const ds = dir.reduce((s, x) => s + x.length, 0); return new Blob([...out, ...dir, new Uint8Array([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u(files.length, 2), ...u(files.length, 2), ...u(ds, 4), ...u(at, 4), 0, 0])], { type });
 };
 H.xlsx = sheets => {
   const X = s => String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), L = i => (i > 25 ? String.fromCharCode(64 + Math.floor(i / 26)) : '') + String.fromCharCode(65 + i % 26), W = 'http://schemas.openxmlformats.org/', head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -74,27 +74,46 @@ H.xlsx = sheets => {
 };
 
 /* PDF: each A4 page is drawn on a canvas, so Bangla names and the Taka sign print correctly */
-H.pdf = async r => {
-  const fmt = (v, t) => H.inEnglish(() => H.fmt(v, t));
+H.pdf = async (list, top) => {
+  const pages = [], sets = [].concat(list), fmt = (v, t) => H.inEnglish(() => H.fmt(v, t));
   const F = '"Hind Siliguri","Noto Sans Bengali",sans-serif'; try { await Promise.all(['400 24px ' + F, '600 24px ' + F].map(f => document.fonts.load(f, 'Aa৳অ'))); } catch { }
-  const wide = r.cols.length > 6, W = wide ? 1754 : 1240, HH = wide ? 1240 : 1754, PX = 84, cv = document.createElement('canvas'), g = cv.getContext('2d'), pages = []; cv.width = W; cv.height = HH;
-  const font = (w, s) => g.font = say`${w} ${s}px ${F}`, S = 21, inner = W - PX * 2, all = [r.cols.map(c => c.n), ...r.rows.map(x => x.map((v, i) => fmt(v, r.cols[i].t))), ...(r.total ? [r.total.map((v, i) => fmt(v, r.cols[i].t))] : [])];
+  for (const r of sets) {
+  const wide = r.cols.length > 6, W = wide ? 1754 : 1240, HH = wide ? 1240 : 1754, PX = 84, cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = W; cv.height = HH;
+  const font = (w, s) => g.font = `${w} ${s}px ${F}`, S = 21, inner = W - PX * 2, all = [r.cols.map(c => c.n), ...r.rows.map(x => x.map((v, i) => fmt(v, r.cols[i].t))), ...(r.total ? [r.total.map((v, i) => fmt(v, r.cols[i].t))] : [])];
   font(600, S); let ws = r.cols.map((c, i) => Math.max(...all.map(x => g.measureText(x[i] || '').width)) + 28); const t0 = ws.reduce((a, b) => a + b, 0);
   if (t0 > inner) { const big = ws.map(w => w > inner / r.cols.length), over = t0 - inner, bt = ws.reduce((s, w, i) => s + (big[i] ? w : 0), 0); ws = ws.map((w, i) => big[i] ? w - over * w / bt : w); } else { const k = ws.findIndex((_, i) => !r.cols[i].t); ws = ws.map((w, i) => i === (k < 0 ? 0 : k) ? w + Math.min(inner - t0, 160) : w + Math.max(0, inner - t0 - 160) / Math.max(1, ws.length - 1)); }
   const fit = (s, w) => { if (g.measureText(s).width <= w) return s; while (s.length > 1 && g.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; };
   const who = (H.M && H.M.prefs.name) || ''; let y;
-  const head = first => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, HH); g.fillStyle = '#0e3b2c'; g.fillRect(0, 0, W, 14); g.textBaseline = 'alphabetic'; g.textAlign = 'left'; y = 92; if (first) { font(600, 40); g.fillStyle = '#14201b'; g.fillText(r.title, PX, y); font(400, 22); g.fillStyle = '#5b6862'; g.fillText([r.sub, who].filter(Boolean).join('   ·   '), PX, y + 36); g.textAlign = 'right'; font(600, 26); g.fillStyle = '#0e3b2c'; g.fillText('HISAB', W - PX, y); y += 92; } row(r.cols.map(c => c.n), 600, '#5b6862'); g.fillStyle = '#14201b'; g.fillRect(PX, y - 8, inner, 2); y += 8; };
+  const head = first => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, HH); g.fillStyle = '#0e3b2c'; g.fillRect(0, 0, W, 14); g.textBaseline = 'alphabetic'; g.textAlign = 'left'; y = 92; if (first) { font(600, 40); g.fillStyle = '#14201b'; g.fillText(r.title, PX, y); font(400, 22); g.fillStyle = '#5b6862'; g.fillText([r.sub, who].filter(Boolean).join('   ·   '), PX, y + 36); g.textAlign = 'right'; font(600, 26); g.fillStyle = '#0e3b2c'; g.fillText(top || 'HISAB', W - PX, y); y += 92; } row(r.cols.map(c => c.n), 600, '#5b6862'); g.fillStyle = '#14201b'; g.fillRect(PX, y - 8, inner, 2); y += 8; };
   const row = (v, w, col) => { font(w, S); g.fillStyle = col; let x = PX; v.forEach((s, i) => { const rt = !!r.cols[i].t; g.textAlign = rt ? 'right' : 'left'; g.fillText(fit(s || "", ws[i] - 22), rt ? x + ws[i] - 22 : x, y + 20); x += ws[i]; }); y += 38; };
   const flush = async () => pages.push({ b: new Uint8Array(await (await new Promise(ok => cv.toBlob(ok, 'image/jpeg', .9))).arrayBuffer()), w: W, h: HH });
   head(true); const data = all.slice(1);
   for (let i = 0; i < data.length; i++) { const tot = r.total && i === data.length - 1; if (y > HH - 120) { await flush(); head(false); } if (tot) { g.fillStyle = '#14201b'; g.fillRect(PX, y - 6, inner, 2); y += 8; } row(data[i], tot ? 600 : 400, '#14201b'); if (!tot) { g.fillStyle = '#e4e8e5'; g.fillRect(PX, y - 9, inner, 1); } }
   if (r.foot) { font(400, 19); g.fillStyle = '#5b6862'; g.textAlign = 'left'; g.fillText(r.foot, PX, y + 28); } await flush();
+  }
   /* write the file */
-  const E = new TextEncoder(), parts = []; let at = 0; const off = [], add = x => { const b = typeof x === 'string' ? E.encode(x) : x; parts.push(b); at += b.length; }, obj = (n, s) => { off[n] = at; add(`${n} 0 obj\n${s}\nendobj\n`); }, N = pages.length, pw = wide ? 842 : 595, ph = wide ? 595 : 842;
+  const E = new TextEncoder(), parts = []; let at = 0; const off = [], add = x => { const b = typeof x === 'string' ? E.encode(x) : x; parts.push(b); at += b.length; }, obj = (n, s) => { off[n] = at; add(`${n} 0 obj\n${s}\nendobj\n`); }, N = pages.length;
   add('%PDF-1.4\n'); obj(1, '<</Type/Catalog/Pages 2 0 R>>'); obj(2, `<</Type/Pages/Count ${N}/Kids[${pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}]>>`);
-  pages.forEach((p, i) => { const n = 3 + i * 3, c = say`q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`; obj(n, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</I ${n + 2} 0 R>>>>/Contents ${n + 1} 0 R>>`); obj(n + 1, `<</Length ${c.length}>>\nstream\n${c}\nendstream`); off[n + 2] = at; add(`${n + 2} 0 obj\n<</Type/XObject/Subtype/Image/Width ${p.w}/Height ${p.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${p.b.length}>>\nstream\n`); add(p.b); add('\nendstream\nendobj\n'); });
+  pages.forEach((p, i) => { const n = 3 + i * 3, pw = p.w > p.h ? 842 : 595, ph = p.w > p.h ? 595 : 842, c = `q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`; obj(n, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</I ${n + 2} 0 R>>>>/Contents ${n + 1} 0 R>>`); obj(n + 1, `<</Length ${c.length}>>\nstream\n${c}\nendstream`); off[n + 2] = at; add(`${n + 2} 0 obj\n<</Type/XObject/Subtype/Image/Width ${p.w}/Height ${p.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${p.b.length}>>\nstream\n`); add(p.b); add('\nendstream\nendobj\n'); });
   const xr = at, tn = 3 + N * 3; add(`xref\n0 ${tn}\n0000000000 65535 f \n${off.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size ${tn}/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF`);
   return new Blob(parts, { type: 'application/pdf' });
+};
+/* a Word document: a heading and a table for each part */
+H.docx = (sets, title, sub) => {
+  const X = s => String(s ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), W = 'http://schemas.openxmlformats.org/', head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const run = (t, b) => `<w:r>${b ? '<w:rPr><w:b/><w:bCs/></w:rPr>' : ''}<w:t xml:space="preserve">${X(t)}</w:t></w:r>`, para = (t, st) => `<w:p><w:pPr><w:pStyle w:val="${st}"/></w:pPr>${run(t)}</w:p>`, FULL = 14570;
+  const table = r => {
+    const all = [r.cols.map(c => c.n), ...r.rows.map(x => x.map((v, i) => H.fmt(v, r.cols[i].t))), ...(r.total ? [r.total.map((v, i) => H.fmt(v, r.cols[i].t))] : [])], len = r.cols.map((c, i) => Math.min(26, Math.max(6, ...all.slice(0, 300).map(x => String(x[i] ?? '').length)))), sum = len.reduce((a, b) => a + b, 0), full = Math.min(FULL, sum * 190), ws = len.map(l => Math.round(l / sum * full));
+    const cell = (v, i, b, fill) => `<w:tc><w:tcPr><w:tcW w:w="${ws[i]}" w:type="dxa"/>${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}</w:tcPr><w:p><w:pPr><w:pStyle w:val="Cell"/>${r.cols[i].t ? '<w:jc w:val="right"/>' : ''}</w:pPr>${run(v, b)}</w:p></w:tc>`;
+    return `<w:tbl><w:tblPr><w:tblW w:w="${ws.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(k => `<w:${k} w:val="single" w:sz="4" w:space="0" w:color="C9D2CD"/>`).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${ws.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${all.map((x, j) => { const h = !j, t = r.total && j === all.length - 1; return `<w:tr><w:trPr><w:cantSplit/>${h ? '<w:tblHeader/>' : ''}</w:trPr>${x.map((v, i) => cell(v, i, h || t, h ? 'DDEEE6' : t ? 'F1F5F3' : '')).join('')}</w:tr>`; }).join('')}</w:tbl>`;
+  };
+  const body = para(title, 'Title') + para(sub, 'Sub') + sets.map(r => para(r.title, 'Heading1') + (r.sub ? para(r.sub, 'Sub') : '') + table(r) + para(r.foot || '', 'Sub')).join('');
+  const sty = (id, nm, p, r) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${nm}"/><w:basedOn w:val="Normal"/><w:pPr>${p}</w:pPr><w:rPr>${r}</w:rPr></w:style>`;
+  return zip([['[Content_Types].xml', `${head}<Types xmlns="${W}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`],
+    ['_rels/.rels', `${head}<Relationships xmlns="${W}package/2006/relationships"><Relationship Id="rId1" Type="${W}officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`],
+    ['word/_rels/document.xml.rels', `${head}<Relationships xmlns="${W}package/2006/relationships"><Relationship Id="rId1" Type="${W}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['word/styles.xml', `${head}<w:styles xmlns:w="${W}wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Nirmala UI"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="en-GB" w:bidi="bn-BD"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>${sty('Title', 'Title', '<w:spacing w:after="40"/>', '<w:b/><w:bCs/><w:color w:val="0E3B2C"/><w:sz w:val="40"/><w:szCs w:val="40"/>')}${sty('Heading1', 'heading 1', '<w:keepNext/><w:spacing w:before="280" w:after="60"/><w:outlineLvl w:val="0"/>', '<w:b/><w:bCs/><w:color w:val="0C7F55"/><w:sz w:val="28"/><w:szCs w:val="28"/>')}${sty('Sub', 'Sub', '<w:spacing w:after="100"/>', '<w:color w:val="5B6862"/>')}${sty('Cell', 'Cell', '<w:spacing w:before="30" w:after="30"/>', '<w:sz w:val="18"/><w:szCs w:val="18"/>')}</w:styles>`],
+    ['word/document.xml', `${head}<w:document xmlns:w="${W}wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="1000" w:right="1134" w:bottom="1000" w:left="1134" w:header="600" w:footer="600" w:gutter="0"/></w:sectPr></w:body></w:document>`]], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 };
 H.exportReport = async (make, f) => {
   const r = H.inEnglish(make);
@@ -103,7 +122,38 @@ H.exportReport = async (make, f) => {
   if (f === 'xlsx') return H.saveFile(name + '.xlsx', H.xlsx([r]));
   H.toast('Preparing PDF'); H.saveFile(name + '.pdf', await H.pdf(r));
 };
-H.allSheets = M => { const tx = { title: 'Entries', cols: cols('Date|Type|Name|Category|Subcategory|Account|To account|Method|Billing month|Amount:m|Description|Notes'), rows: M.txs.map(x => { const i = H.txInfo(M, x); return [x.date, i.type, i.title, x.t === 'tui' ? 'Private Tuition' : x.cat ? M.catName(x.cat) : '', x.sub ? M.catName(x.sub) : '', (M.acc[x.acc] || {}).name, x.to ? (M.acc[x.to] || {}).name : '', x.pm || '', x.mon || '', x.amt, x.desc || '', x.note || '']; }) };
-  const c = range(M, 'a'); return [tx, { ...H.runReport(M, 'students', c), title: 'Tuition fees' }, { title: 'Students', cols: cols('Name|Class|School|Guardian|Phone|Batches|Status'), rows: M.stus.map(s => [s.name, s.cls || '', s.school || '', s.guard || '', s.phone || '', M.mems.filter(m => m.stu === s.id).map(m => M.S.bat[m.bat].name).join(', '), s.arch ? 'Archived' : 'Active']) }, { ...H.runReport(M, 'accounts', c), title: 'Accounts' }]; };
-H.exportAll = (M, f) => { const s = H.inEnglish(() => H.allSheets(M)); return H.saveFile(`HISAB all records ${M.today}.${f}`, f === 'xlsx' ? H.xlsx(s) : H.csv(s[0].cols, s[0].rows)); };
+/* everything on record for a period ('' = all of it), in readable tables. full adds the extra columns for Excel */
+H.allSheets = (M, yr, full) => {
+  const c = yr ? { from: yr + '-01-01', to: yr + '-12-31' < M.today ? yr + '-12-31' : M.today } : range(M, 'a'); const s = M.sum(c.from, c.to), T = M.txs.filter(x => x.date >= c.from && x.date <= c.to), nm = a => (M.acc[a] || {}).name || '', bats = i => M.mems.filter(m => m.stu === i).map(m => M.S.bat[m.bat].name).join(', '), cat = x => x.t === 'tui' ? 'Private Tuition' : x.cat ? M.catName(x.cat) : '', sub = x => x.sub ? M.catName(x.sub) : '', due = M.allDue().filter(i => i.mon <= M.mon).reduce((a, i) => a + i.due, 0), open = t => M.debts.filter(d => d.t === t).reduce((a, d) => a + d.left, 0);
+  const span = `${H.date(c.from)} to ${H.date(c.to)}`, now = `As of ${H.date(M.today)}`, mm = H.monsBetween(H.monOf(c.from), H.monOf(c.to)).map(m => [m, M.month(m)]).filter(x => x[1].n);
+  const out = [{ title: 'Summary', sub: span, cols: cols('Item|Amount:m'), rows: [['Total income', s.inc], ['  School salary', s.incBy.salary || 0], ['  Tuition', s.tui], ['Total expenses', s.exp], ['Saved', s.sav], ['Left', s.left], ['Tuition fees still due today', due], ['I owe today', open('borrow')], ['Owed to me today', open('lend')], ['Total savings today', M.savedTotal], ...M.accs.filter(a => !a.arch).map(a => [`${a.name} balance today`, M.st[a.id].bal]), ['All accounts today', M.totalBal]] },
+    { title: 'Month by month', sub: span, cols: cols('Month|Income:m|Expenses:m|Saved:m|Left:m'), rows: mm.map(([m, x]) => [H.monShort(m), x.inc, x.exp, x.sav, x.left]), total: ['Total', s.inc, s.exp, s.sav, s.left] },
+    full ? { title: 'Entries', cols: cols('Date|Type|Name|Category|Subcategory|Account|To account|Method|Billing month|Amount:m|Description|Notes'), rows: T.map(x => { const i = H.txInfo(M, x); return [x.date, i.type, i.title, cat(x), sub(x), nm(x.acc), nm(x.to), x.pm || '', x.mon || '', x.amt, x.desc || '', x.note || '']; }) }
+      : { title: 'Entries', sub: span, cols: cols('Date|Type|Name|Category|Account|Notes|Amount:m'), rows: T.map(x => { const i = H.txInfo(M, x), n = sub(x) || cat(x); return [H.date(x.date), i.type, i.title, n === i.title ? cat(x) : n, nm(x.acc) + (x.to ? ' to ' + nm(x.to) : ''), [x.mon && H.monShort(x.mon) + ' fee', x.desc !== i.title && x.desc, x.note].filter(Boolean).join(', '), x.amt]; }) },
+    { ...H.runReport(M, 'students', c), title: 'Tuition fees' },
+    { title: 'Batches', sub: now, cols: cols('Batch|Class|Schedule|Usual fee:m|Active students|Status'), rows: M.bats.map(b => [b.name, b.cls || '', b.sched || '', b.fee || 0, String(M.activeMems(b.id).length), b.arch ? 'Archived' : 'Active']) },
+    { title: 'Students', sub: now, cols: cols('Name|Class|School|Guardian|Phone|Batches|Status'), rows: M.stus.map(x => [x.name, x.cls || '', x.school || '', x.guard || '', x.phone || '', bats(x.id), x.arch ? 'Archived' : 'Active']) },
+    { ...H.runReport(M, 'accounts', c), title: 'Accounts' },
+    { title: 'Savings goals', sub: now, cols: cols('Goal|By|Target:m|Saved:m|Still needed:m'), rows: M.goals.map(g => [g.name, g.date ? H.date(g.date) : '', g.target || 0, g.saved, g.left]) },
+    { title: 'Debts and lending', sub: now, cols: cols('Person|Type|Date|Return by|Amount:m|Returned:m|Left:m'), rows: M.debts.map(d => [d.person, d.t === 'borrow' ? 'I borrowed' : 'I lent', H.date(d.date), d.due ? H.date(d.due) : '', d.amt, d.paid, d.left]) }];
+  return out.filter(r => r.rows.length);
+};
+H.exportAll = async (M, f, yr = '') => {
+  const name = `HISAB ${yr ? yr + ' records' : 'all records'} ${M.today}`, short = H.monShort; let s;
+  H.monShort = H.monLong; try { s = H.inEnglish(() => H.allSheets(M, yr, f === 'xlsx' || f === 'csv')); } finally { H.monShort = short; }      // months carry their year in a file kept for years
+  if (f === 'csv') { const e = s.find(r => r.title === 'Entries'); return e ? H.saveFile(name + '.csv', H.csv(e.cols, e.rows)) : H.toast('Nothing in this period'); }
+  if (f === 'xlsx') return H.saveFile(name + '.xlsx', H.xlsx(s));
+  if (f === 'docx') return H.saveFile(name + '.docx', H.inEnglish(() => H.docx(s, 'HISAB records', [yr || 'Everything on record', M.prefs.name, 'Saved on ' + H.date(M.today)].filter(Boolean).join('  ·  '))));
+  if (s.reduce((a, r) => a + r.rows.length, 0) > 6000) return H.toast(yr ? 'Too long for a PDF. Use Excel or Word.' : 'Too long for one PDF. Choose one year.');
+  H.toast('Preparing PDF'); H.saveFile(name + '.pdf', await H.pdf(s));
+};
+/* the file that can put everything back; its date is remembered for the monthly reminder */
+H.saveBackup = async M => { await H.saveFile(`HISAB backup ${M.today}.json`, JSON.stringify(H.store.backup())); if (!H.store.st.demo) H.store.put([['set', 'prefs', { ...M.prefs, bk: M.today }]]); };
+H.backupDue = M => { if (!M.prefs.nt.backup || M.txs.length < 5) return false; const from = M.prefs.bk || H.iso(new Date(M.txs.reduce((a, x) => Math.min(a, x.c || 1 / 0), 1 / 0))); return H.days(from, M.today) >= 30; };
+H.sheets.bkup = ({ M }) => html`<${H.Sheet} title="Monthly backup" foot=${html`<${Btn} onClick=${() => { H.store.LS.set('hisab:bklater', Date.now()); H.close(); }}>Later<//>`}>
+  <p>${M.prefs.bk ? say`Your last backup was on ${H.date(M.prefs.bk)}.` : 'You have not saved a backup yet.'}</p><p>One tap keeps a copy of everything on your phone.</p>
+  <${Btn} kind="pri wide" icon="download" onClick=${async () => { await H.saveBackup(M); H.close(); }}>Save backup<//><p class="mut">Then put the file in Google Drive, so it survives even if the phone is lost.</p><${H.CopyBtns} M=${M} /><//>`;
+H.CopyBtns = ({ M }) => { const [yr, setYr] = useState(''), y1 = +M.firstMon.slice(0, 4), y2 = +M.today.slice(0, 4);
+  return html`<div class="copies"><h3>A copy to read or print</h3><${Select} aria-label="Period" value=${yr} onChange=${setYr} opts=${[['', 'Everything'], ...Array.from({ length: y2 - y1 + 1 }, (_, i) => String(y2 - i)).map(y => [y, say`Year ${y}`])]} />
+    <div class="btns">${[['pdf', 'PDF', 'print'], ['xlsx', 'Excel', 'chart'], ['docx', 'Word', 'file']].map(([f, n, i]) => html`<${Btn} key=${f} icon=${i} onClick=${() => H.exportAll(M, f, yr)}>${n}<//>`)}</div></div>`; };
 }

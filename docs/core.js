@@ -67,7 +67,7 @@ EXP.forEach(([id, name, icon, subs], i) => {
 const PM = ['Cash', 'bKash', 'Nagad', 'Rocket', 'Bank Transfer', 'Other'];
 const PM_OF = { cash: 'Cash', bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', bank: 'Bank Transfer' };
 const PREFS = { name: '', cur: '৳', dateFmt: 'D MMM YYYY', theme: 'dark', lang: 'bn', pushHour: 20, defAcc: 'cash', dueDay: 10, saveGoal: 0, nudge: true,
-  nt: { budget: true, tuition: true, recurring: true, report: true, goal: true, debt: true, daily: true } };
+  nt: { budget: true, tuition: true, recurring: true, report: true, goal: true, debt: true, daily: true, backup: true } };
 
 /* ---------- small rules ---------- */
 const feeAt = (mem, mon) => { let f = mem.fees[0]; for (const x of mem.fees) if (x.from <= mon) f = x; return f ? f.fee : 0; };
