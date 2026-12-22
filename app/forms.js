@@ -67,7 +67,7 @@ S.txview = ({ M, id }) => {
   return html`<${Sheet} title=${i.type} foot=${html`<${Btn} kind="danger" icon="trash" onClick=${del}>Delete<//>${['exp', 'inc', 'trf'].includes(x.t) ? html`<${Btn} icon="copy" onClick=${() => { H.close(); H.open('tx', { dup: id, t: x.t }); }}>Duplicate<//>` : null}${x.t !== 'adj' ? html`<${Btn} kind="pri" icon="edit" onClick=${edit}>Edit<//>` : null}`}>
     <div class="fig"><b class=${i.tone}>${H.money(x.amt)}</b><span>${i.title}</span></div>
     <${Kv} rows=${[['Date', H.date(x.date)], x.cat && x.t !== 'tui' && ['Category', M.catName(x.cat)], x.sub && ['Subcategory', M.catName(x.sub)], x.t === 'tui' && ['Batch', (M.S.bat[x.bat] || {}).name], x.t === 'tui' && ['Billing month', H.monLong(x.mon)], x.to ? ['From', an(x.acc)] : !x.pre && ['Account', an(x.acc)], x.to && ['To', an(x.to)], x.pm && x.t !== 'trf' && ['Payment method', x.pm], x.due && ['Due date', H.date(x.due)], x.rec && ['Posted from', 'Recurring entry'], x.desc && ['Description', x.desc], x.note && ['Notes', x.note]]} />
-    ${x.t === 'tui' ? html`<${Btn} kind="wide" icon="user" onClick=${() => { H.close(); H.go('student', x.stu); }}>Open student<//>` : null}<//>`;
+    ${x.t === 'tui' ? html`<${Btn} kind="wide" icon="file" onClick=${() => { H.close(); H.open('receipt', { id }); }}>Receipt<//><${Btn} kind="wide" icon="user" onClick=${() => { H.close(); H.go('student', x.stu); }}>Open student<//>` : null}<//>`;
 };
 
 /* ---- tuition payment: one record = the payment + the income entry ---- */
@@ -88,7 +88,7 @@ S.pay = ({ M, id, mem: m0, mon: k0 }) => {
   const save = () => {
     const amt = H.parse(f.amt), e = !mem ? 'Choose a batch and a student' : !f.mon ? 'Choose the billing month' : need(f.amt) || (!inv ? 'This student was not in the batch that month' : amt > canPay && !(plan && !plan.over) ? plan && plan.over && tot ? say`${H.money(tot)} is due in all. For an advance, choose the coming month.` : say`Only ${H.money(canPay)} is due for ${H.monLong(f.mon)}. Record the rest under another month.` : !f.date ? 'Choose the payment date' : '');
     if (e) return setErr(e);
-    const g = plan ? H.id() : null, go = () => { H.save((plan ? plan.l : [[f.mon, amt]]).map(([mon, amt]) => ['tx', id || H.id(), { ...(src || {}), ...(g ? { g } : {}), t: 'tui', amt, mem: mem.id, stu: mem.stu, bat: mem.bat, mon, date: f.date, acc: f.acc, pm: f.pm || pmFor(M, f.acc), note: (f.note || '').trim() }]), say`${H.money(amt)} from ${M.S.stu[mem.stu].name} saved`); H.close(); };
+    const g = plan ? H.id() : null, nid = id || H.id(), go = () => { H.save((plan ? plan.l : [[f.mon, amt]]).map(([mon, amt], n) => ['tx', n ? H.id() : nid, { ...(src || {}), ...(g ? { g } : {}), t: 'tui', amt, mem: mem.id, stu: mem.stu, bat: mem.bat, mon, date: f.date, acc: f.acc, pm: f.pm || pmFor(M, f.acc), note: (f.note || '').trim() }]), say`${H.money(amt)} from ${M.S.stu[mem.stu].name} saved`); H.close(); if (!id && M.prefs.rcpt) H.open('receipt', { id: nid }); };
     const same = !id && inv.pays.find(p => p.amt === amt && p.date === f.date);
     same ? H.ask({ title: 'Record it again?', text: say`${H.money(amt)} from ${M.S.stu[mem.stu].name} for ${H.monLong(f.mon)} is already recorded on this date.`, acts: [{ label: 'Yes, it is a second payment', fn: go }] }) : go();
   };

@@ -6,7 +6,7 @@
 {
 const LS = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }, del: k => { try { localStorage.removeItem(k); } catch { } } };
 const hash = (s, n) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % n; };
-const shard = (kind, id, v) => kind === 'tx' ? `tx-${v.date.slice(0, 7)}-${+v.date.slice(8) < 16 ? 'a' : 'b'}` : ['stu', 'mem', 'inv'].includes(kind) ? `${kind}-${hash(id, 4)}` : kind;
+const shard = (kind, id, v) => kind === 'tx' ? `tx-${v.date.slice(0, 7)}-${+v.date.slice(8) < 16 ? 'a' : 'b'}` : kind === 'att' ? 'att-' + v.date.slice(0, 7) : ['stu', 'mem', 'inv'].includes(kind) ? `${kind}-${hash(id, 4)}` : kind;
 const kindOf = s => s.split('-')[0];
 
 const st = { base: {}, out: new Map(), S: H.empty(), ready: false, mode: 'loading', uid: null, demo: null, pending: 0, err: '', orphan: 0 };
@@ -96,6 +96,7 @@ function checkBackup(j) {
   for (const k of H.KINDS) for (const [id, v] of Object.entries(j.data[k] || {})) {
     if (!/^[\w-]+$/.test(id) || !v || typeof v !== 'object') return null;
     if (k === 'tx' && (!/^\d{4}-\d\d-\d\d$/.test(v.date) || !Number.isInteger(v.amt))) return null;
+    if (k === 'att' && !(/^\d{4}-\d\d-\d\d$/.test(v.date) && v.m && typeof v.m === 'object')) return null;
     if (k === 'mem' && !(Array.isArray(v.fees) && Array.isArray(v.spans))) return null;
     o[k][id] = v;
   }

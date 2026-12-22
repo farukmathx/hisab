@@ -33,7 +33,7 @@ const clampDay = (m, d) => m + '-' + pad(Math.min(Math.max(1, d), dim(m)));
 const addDays = (s, n) => { const d = mk(s); d.setDate(d.getDate() + n); return iso(d); };
 const days = (a, b) => Math.round((mk(b) - mk(a)) / 864e5);
 const monsBetween = (a, b) => { const o = []; for (let m = a; m <= b && o.length < 600; m = addMon(m, 1)) o.push(m); return o; };
-const KINDS = ['acc', 'cat', 'tx', 'bat', 'stu', 'mem', 'inv', 'bud', 'goal', 'rec', 'set'];
+const KINDS = ['acc', 'cat', 'tx', 'bat', 'stu', 'mem', 'inv', 'bud', 'goal', 'rec', 'set', 'att'];
 const empty = () => Object.fromEntries(KINDS.map(k => [k, {}]));
 
 /* ---------- defaults (kept in code; only changes are saved) ---------- */
@@ -66,7 +66,7 @@ EXP.forEach(([id, name, icon, subs], i) => {
 });
 const PM = ['Cash', 'bKash', 'Nagad', 'Rocket', 'Bank Transfer', 'Other'];
 const PM_OF = { cash: 'Cash', bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', bank: 'Bank Transfer' };
-const PREFS = { name: '', cur: '৳', dateFmt: 'D MMM YYYY', theme: 'dark', lang: 'bn', pushHour: 20, defAcc: 'cash', dueDay: 10, saveGoal: 0, nudge: true,
+const PREFS = { name: '', cur: '৳', dateFmt: 'D MMM YYYY', theme: 'dark', lang: 'bn', pushHour: 20, defAcc: 'cash', dueDay: 10, saveGoal: 0, nudge: true, rcpt: true,
   nt: { budget: true, tuition: true, recurring: true, report: true, goal: true, debt: true, daily: true, backup: true } };
 
 /* ---------- small rules ---------- */
