@@ -44,7 +44,7 @@ const CatPick = ({ M, onPick, onClose }) => {
 S.tx = ({ M, id, dup, t: t0, cat, acc }) => {
   const src = M.S.tx[id || dup], isNew = !id;
   const [f, up] = useForm(() => src ? { ...src, amt: show(src.amt), date: dup ? M.today : src.date } : { t: t0 || 'exp', amt: '', cat: cat || (t0 === 'inc' ? 'salary' : ''), sub: '', acc: acc || lastAcc(M), to: '', date: M.today });
-  const [pick, setPick] = useState(false), [nn, setNn] = useState(false), [more, setMore] = useState(!!(src && (src.desc || src.note))), [err, setErr] = useState(''), [stay, setStay] = useState(false), [files, setFiles] = useState(id && src.files || []), named = (p, s) => { up({ cat: p, sub: s }); setNn(false); setErr(''); };
+  const [pick, setPick] = useState(false), [nn, setNn] = useState(false), [more, setMore] = useState(!!(src && src.desc)), [err, setErr] = useState(''), [stay, setStay] = useState(false), [files, setFiles] = useState(id && src.files || []), named = (p, s) => { up({ cat: p, sub: s }); setNn(false); setErr(''); };
   const c = M.cat[f.sub] || M.cat[f.cat], tab = f.t;
   const swap = t => { up({ t, cat: t === 'inc' ? 'salary' : '', sub: '' }); setNn(false); setErr(''); };
   const save = again => {
@@ -68,12 +68,19 @@ S.tx = ({ M, id, dup, t: t0, cat, acc }) => {
     <div class="two"><${Field} label=${tab === 'trf' ? 'From account' : tab === 'inc' ? 'Received in' : 'Paid from'}><${Select} value=${f.acc} onChange=${v => up({ acc: v, pm: '' })} opts=${accOpts(M, f.acc)} /><//>
     ${tab === 'trf' ? html`<${Field} label="To account"><${Select} none="Choose" value=${f.to} onChange=${v => up('to', v)} opts=${accOpts(M, f.to).filter(o => o[0] !== f.acc)} /><//>` : null}
     <${Field} label="Date"><${DateIn} value=${f.date} max=${MAXD()} onChange=${v => up('date', v)} /><//></div>
-    ${more ? html`<div class="two">${tab !== 'trf' ? html`<${Field} label="Payment method"><${Select} value=${f.pm || pmFor(M, f.acc)} onChange=${v => up('pm', v)} opts=${H.PM} /><//>` : null}<${Field} label="Description"><${Text} value=${f.desc} onChange=${v => up('desc', v)} /><//><${Field} label="Notes" wide=${true}><${Text} area=${true} value=${f.note} onChange=${v => up('note', v)} /><//></div>` : html`<button type="button" class="link" onClick=${() => setMore(true)}>Add description, method or notes</button>`}
+    <${Field} label="Notes"><${Text} area=${true} value=${f.note} onChange=${v => up('note', v)} placeholder=${H.tr('Who was with you, where, what for')} /><//>
+    ${more ? html`<div class="two">${tab !== 'trf' ? html`<${Field} label="Payment method"><${Select} value=${f.pm || pmFor(M, f.acc)} onChange=${v => up('pm', v)} opts=${H.PM} /><//>` : null}<${Field} label="Description"><${Text} value=${f.desc} onChange=${v => up('desc', v)} /><//></div>` : html`<button type="button" class="link" onClick=${() => setMore(true)}>Add description or method</button>`}
     <${H.FilePick} value=${files} onChange=${setFiles} />
     ${err ? html`<p class="err" role="alert">${err}</p>` : null}<//>`;
 };
 
 /* ---- one entry, with its actions ---- */
+/* the note of one entry, read and written without opening the whole form; a split payment shares its note */
+const NoteBox = ({ M, x }) => {
+  const [v, setV] = useState(null), save = () => { const n = v.trim(); H.save((x.g ? M.txs.filter(y => y.g === x.g) : [x]).map(y => ['tx', y.id, { ...y, note: n }]), n ? 'Note saved' : 'Note removed'); setV(null); };
+  if (v == null) return html`<button type="button" class="note nbox" onClick=${() => setV(x.note || '')}><span><b>${H.tr('Notes')}</b><${Icon} n=${x.note ? 'edit' : 'plus'} s=${17} /></span>${x.note ? html`<p>${x.note}</p>` : html`<p class="mut">${H.tr('Tap to write a note')}</p>`}</button>`;
+  return html`<div class="note newn"><${Field} label="Notes"><${Text} area=${true} autoFocus=${true} value=${v} onChange=${setV} placeholder=${H.tr('Who was with you, where, what for')} /><//><div class="btns"><${Btn} kind="pri" onClick=${save}>Save<//><${Btn} onClick=${() => setV(null)}>Cancel<//></div></div>`;
+};
 S.txview = ({ M, id }) => {
   const x = M.S.tx[id]; if (!x) return null; const i = H.txInfo(M, x), isDebt = x.t === 'borrow' || x.t === 'lend';
   const kids = isDebt ? M.txs.filter(y => y.debt === id) : [];
@@ -82,7 +89,8 @@ S.txview = ({ M, id }) => {
   const an = a => (M.acc[a] || {}).name;
   return html`<${Sheet} title=${i.type} foot=${html`<${Btn} kind="danger" icon="trash" onClick=${del}>Delete<//>${['exp', 'inc', 'trf'].includes(x.t) ? html`<${Btn} icon="copy" onClick=${() => { H.close(); H.open('tx', { dup: id, t: x.t }); }}>Duplicate<//>` : null}${x.t !== 'adj' ? html`<${Btn} kind="pri" icon="edit" onClick=${edit}>Edit<//>` : null}`}>
     <div class="fig"><b class=${i.tone}>${H.money(x.amt)}</b><span>${i.title}</span></div>
-    <${Kv} rows=${[['Date', H.date(x.date)], x.cat && x.t !== 'tui' && ['Category', M.catName(x.cat)], x.sub && ['Subcategory', M.catName(x.sub)], x.t === 'tui' && ['Batch', (M.S.bat[x.bat] || {}).name], x.t === 'tui' && ['Billing month', H.monLong(x.mon)], x.to ? ['From', an(x.acc)] : !x.pre && ['Account', an(x.acc)], x.to && ['To', an(x.to)], x.pm && x.t !== 'trf' && ['Payment method', x.pm], x.due && ['Due date', H.date(x.due)], x.rec && ['Posted from', 'Recurring entry'], x.desc && ['Description', x.desc], x.note && ['Notes', x.note]]} />
+    <${Kv} rows=${[['Date', H.date(x.date)], x.cat && x.t !== 'tui' && ['Category', M.catName(x.cat)], x.sub && ['Subcategory', M.catName(x.sub)], x.t === 'tui' && ['Batch', (M.S.bat[x.bat] || {}).name], x.t === 'tui' && ['Billing month', H.monLong(x.mon)], x.to ? ['From', an(x.acc)] : !x.pre && ['Account', an(x.acc)], x.to && ['To', an(x.to)], x.pm && x.t !== 'trf' && ['Payment method', x.pm], x.due && ['Due date', H.date(x.due)], x.rec && ['Posted from', 'Recurring entry'], x.desc && ['Description', x.desc]]} />
+    <${NoteBox} M=${M} x=${x} />
     <${H.EntryProof} M=${M} x=${x} />
     ${x.t === 'tui' ? html`<${Btn} kind="wide" icon="file" onClick=${() => { H.close(); H.open('receipt', { id }); }}>Receipt<//><${Btn} kind="wide" icon="user" onClick=${() => { H.close(); H.go('student', x.stu); }}>Open student<//>` : null}<//>`;
 };

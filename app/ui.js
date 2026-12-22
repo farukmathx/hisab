@@ -54,9 +54,9 @@ H.Card = ({ title, right, children, cls = '' }) => html`<section class="card ${c
 H.Link = ({ onClick, children }) => html`<button type="button" class="link" onClick=${onClick}>${children}</button>`;
 H.Kv = ({ rows }) => html`<dl class="kv">${rows.filter(Boolean).map(([k, v, t]) => html`<div key=${k}><dt>${H.tr(k)}</dt><dd class=${t || ''}>${v}</dd></div>`)}</dl>`;
 H.Stats = ({ rows }) => html`<div class=${"stats" + (rows.filter(Boolean).length === 4 ? " four" : "")}>${rows.filter(Boolean).map(([k, v, t]) => html`<div key=${k}><span>${H.tr(k)}</span><b class=${t || ''}>${v}</b></div>`)}</div>`;
-H.Item = ({ icon, hue, title, sub, val, vsub, tone = '', onClick, right, dim }) => { const B = onClick ? 'button' : 'div';
+H.Item = ({ note, icon, hue, title, sub, val, vsub, tone = '', onClick, right, dim }) => { const B = onClick ? 'button' : 'div';
   return React.createElement(B, { className: 'item' + (dim ? ' dim' : ''), onClick, ...(onClick ? { type: 'button' } : {}) }, icon ? html`<${H.Ico} n=${icon} c=${hue} />` : null,
-    html`<span class="im"><b>${title}</b>${sub ? html`<small>${sub}</small>` : null}</span>`, val != null || vsub ? html`<span class="iv"><b class=${tone}>${val}</b>${vsub ? html`<small>${vsub}</small>` : null}</span>` : null, right); };
+    html`<span class="im"><b>${title}</b>${sub ? html`<small>${sub}</small>` : null}${note ? html`<small class="inote">${note}</small>` : null}</span>`, val != null || vsub ? html`<span class="iv"><b class=${tone}>${val}</b>${vsub ? html`<small>${vsub}</small>` : null}</span>` : null, right); };
 H.Sheet = ({ title, onSave, saveLabel = 'Save', extra, busy, children, foot }) => {
   const [hk] = useState(() => H.helpKey((U.sheets[U.sheets.length - 1] || {}).k)), r = useRef(); useEffect(() => { const k = e => { if (e.key === 'Escape' && !U.ask) { e.stopImmediatePropagation(); H.close(); } }; addEventListener('keydown', k); const old = document.activeElement; if (r.current && !r.current.contains(document.activeElement)) r.current.focus({ preventScroll: true }); return () => { removeEventListener('keydown', k); old && old.focus && old.focus({ preventScroll: true }); }; }, []);
   return html`<div class="scrim" onMouseDown=${e => e.target === e.currentTarget && H.close()}><form class="sheet" role="dialog" aria-modal="true" aria-label=${title} tabIndex="-1" ref=${r} onSubmit=${e => { e.preventDefault(); onSave && onSave(); }}>
@@ -80,7 +80,8 @@ H.txInfo = (M, x) => {
     default: { const d = M.S.tx[x.debt] || {}; return { title: x.t === 'repay' ? say`Repaid ${d.person || ''}` : say`${d.person || ''} paid back`, sub: [an(x.acc)], icon: 'hands', v: H.num(x.amt), tone: 'mut', type: x.t === 'repay' ? 'Debt repayment' : 'Money received back' }; }
   }
 };
-H.TxRow = ({ M, x, date }) => { const i = H.txInfo(M, x); return html`<${H.Item} icon=${i.icon} title=${i.title} sub=${[date && H.date(x.date), ...i.sub, (x.files || []).length && H.tr('has proof')].filter(Boolean).join(' · ')} val=${i.v} tone=${i.tone} onClick=${() => H.open('txview', { id: x.id })} />`; };
+/* a fee payment's note is private to the student's page, so lists leave it out */
+H.TxRow = ({ M, x, date }) => { const i = H.txInfo(M, x); return html`<${H.Item} note=${!['tui', 'adj'].includes(x.t) && x.note} icon=${i.icon} title=${i.title} sub=${[date && H.date(x.date), ...i.sub, (x.files || []).length && H.tr('has proof')].filter(Boolean).join(' · ')} val=${i.v} tone=${i.tone} onClick=${() => H.open('txview', { id: x.id })} />`; };
 H.TxDays = ({ M, list, step = 60 }) => {
   const [n, setN] = useState(step), g = []; list.slice(0, n).forEach(x => { const l = g[g.length - 1]; l && l.d === x.date ? l.x.push(x) : g.push({ d: x.date, x: [x] }); });
   const T = M.today, nm = d => d === T ? 'Today' : d === H.addDays(T, -1) ? 'Yesterday' : H.mk(d).toLocaleDateString(H.dict ? 'bn-BD' : 'en-GB', { weekday: 'long' });
