@@ -22,6 +22,7 @@ const App = () => {
   const s = H.store.st, M = getModel(), P = H.pages[U.route] || H.pages.home, home = P === H.pages.home;
   const th = M.prefs.theme; useEffect(() => { const d = document.documentElement; th === 'auto' ? delete d.dataset.skin : d.dataset.skin = th; }, [th]);
   useEffect(() => { document.body.style.overflow = U.sheets.length || U.ask ? 'hidden' : ''; });
+  useEffect(() => { if (s.ready && (!H.auth || H.auth.ok())) H.nudgeStart(); });
   if (H.auth && !H.auth.ok()) return html`<${H.auth.Login} />${U.toast ? html`<div class="toast" role="status"><span>${U.toast.text}</span></div>` : null}`;
   if (!s.ready) return html`<div class="boot"><b>HISAB</b><p>${s.mode === 'slow' ? 'Your records are taking longer than usual to arrive. Check your internet connection; this page keeps trying.' : 'Opening your records'}</p></div>`;
   return html`<${Nav} M=${M} /><main class=${home ? 'is-home' : ''}><${Banner} /><${Guard} k=${location.hash}><${P} key=${U.route + U.arg} M=${M} arg=${U.arg} /><//></main>

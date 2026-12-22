@@ -1,0 +1,11 @@
+/* every page and form has help; opening it keeps a half-written form */
+const fs=require('fs');let c=fs.readFileSync(__dirname+'/s.cjs','utf8');
+c=c.slice(0,c.indexOf("await p.evaluate(()=>H.save([['tx'"))+`
+const miss=await p.evaluate(()=>[Object.keys(H.pages).filter(k=>k!=='help'&&!H.HELP[k]),Object.keys(H.sheets).filter(k=>k!=='help'&&!H.HELP[k]),Object.values(H.HELP).filter(h=>!h.w||h.i.some(x=>x.length!==2)).map(h=>h.k)]);A.deepEqual(miss,[[],[],[]]);
+await p.evaluate(()=>H.open('tx',{t:'exp'}));await p.waitForTimeout(200);await p.locator('.sheet .money-in input').first().fill('345');await sh(p,'h1');await p.locator('.sheet .qb').click();await p.waitForTimeout(250);await sh(p,'h2');
+await p.goBack();await p.waitForTimeout(200);A.equal(await p.locator('.sheet').count(),1);A.equal(await p.locator('.sheet .money-in input').first().inputValue(),'345','Back closes only help');
+await p.locator('.sheet .qb').click();await p.getByText('বুঝেছি').click();await p.waitForTimeout(100);A.equal(await p.locator('.sheet .money-in input').first().inputValue(),'345');await p.locator('.sheet .qb').click();await p.keyboard.press('Escape');await p.waitForTimeout(100);A.equal(await p.locator('.sheet').count(),1,'Esc closes only help');await p.keyboard.press('Escape');await p.waitForTimeout(150);
+await p.evaluate(()=>H.store.demo(true));await p.setViewportSize({width:360,height:780});for(const h of await p.evaluate(()=>[...Object.keys(H.pages).filter(k=>!/^(batch|student)$/.test(k)),'batch-'+H.M.bats[0].id,'student-'+H.M.stus[0].id,'reports-students'])){await p.evaluate(h=>{location.hash=h},h);await p.waitForTimeout(80);const o=await p.evaluate(()=>[document.documentElement.scrollWidth-innerWidth,document.querySelectorAll('.qb').length,(document.querySelector('.top .tt')||{clientWidth:200}).clientWidth]);if(o[0]>0||(!o[1]&&h!=='help')||o[2]<90)console.log('CHECK',h,o)}
+await p.evaluate(()=>{location.hash='tuition'});await p.waitForTimeout(200);await sh(p,'h3');await p.evaluate(()=>{location.hash='help'});await p.waitForTimeout(150);await p.locator('.srch input').fill('সময় পার');await p.waitForTimeout(150);await sh(p,'h4');
+console.log('HELP OK',p.errs);await br.close();srv.close()})().catch(e=>{console.error('FAIL',e);process.exit(1)});`;
+module._compile(c,__filename);

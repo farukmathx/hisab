@@ -47,7 +47,7 @@ const push = {
 };
 let pt, lastPlan = ''; const plan = now => { clearTimeout(pt); pt = setTimeout(async () => {
   const st = H.store.st; if (!S || st.demo || !st.ready || !(await push.on())) return; const base = H.M; if (!base) return;
-  const daysOut = {}; for (let n = 0; n < 14; n++) { const d = H.addDays(base.today, n), l = H.model(st.S, d).notes().filter(x => !x.off && !x.key.startsWith('goal')).slice(0, 4); if (l.length) daysOut[d] = l.map(x => x.text).join('\n'); }
+  const daysOut = {}; for (let n = 0; n < 14; n++) { const d = H.addDays(base.today, n), l = H.model(st.S, d).notes().filter(x => !x.off && !x.key.startsWith('goal')).slice(0, 4).map(x => x.text), w = base.prefs.nudge && H.nudgeLine(d); if (w) l.push(w); if (l.length) daysOut[d] = l.join('\n'); }
   const p = { p_hour: +base.prefs.pushHour, p_days: daysOut, p_last: base.txs.length ? base.txs.reduce((a, x) => Math.max(a, x.c || 0), 0) : 0, p_nudge: base.prefs.nt.daily ? H.tr('You have not recorded anything today. Add it in a few seconds.') : '' }, k = JSON.stringify(p);
   if (k !== lastPlan) try { await rpc('save_plan', p); lastPlan = k; } catch { }
 }, now ? 300 : 6000); };

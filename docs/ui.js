@@ -11,10 +11,10 @@ H.route = route; addEventListener('hashchange', route);
 H.back = () => history.length > 1 ? history.back() : H.go('home');
 /* the phone's Back button closes an open sheet instead of leaving the page */
 const inSheet = () => { try { return !!(history.state && history.state.sheet); } catch { return false; } };
-addEventListener('popstate', () => { if (U.sheets.length && !inSheet()) { H.draft = null; H.setU({ sheets: [], ask: null }); } });
+addEventListener('popstate', () => { if (U.sheets.length > 1 && !inSheet() && U.sheets[U.sheets.length - 1].k === 'help') { try { history.pushState({ sheet: 1 }, ''); } catch { } H.setU({ sheets: U.sheets.slice(0, -1) }); return; } if (U.sheets.length && !inSheet()) { H.draft = null; H.setU({ sheets: [], ask: null }); } });
 const tidy = () => setTimeout(() => { if (!U.sheets.length && inSheet()) history.back(); }, 30);
 H.open = (k, props) => (inSheet() || (() => { try { history.pushState({ sheet: 1 }, ''); } catch { } })(), 0) || H.setU({ sheets: [...U.sheets, { k, p: props || {}, n: H.id() }] });
-H.close = () => { H.draft = null; H.setU({ sheets: U.sheets.slice(0, -1) }); tidy(); };
+H.close = () => { if ((U.sheets[U.sheets.length - 1] || {}).k !== 'help') H.draft = null; H.setU({ sheets: U.sheets.slice(0, -1) }); tidy(); };
 H.ask = a => H.setU({ ask: a });
 let tt; H.toast = (text, undo) => { clearTimeout(tt); H.setU({ toast: { text, undo } }); tt = setTimeout(() => H.setU({ toast: null }), undo ? 7000 : 3200); };
 H.save = (changes, text, silent) => { const undo = H.store.put(changes); if (text) H.toast(text, silent ? null : () => { H.store.put(undo); H.toast('Undone'); }); };
@@ -49,7 +49,7 @@ H.lvlTone = l => ['', 'warn', 'warn', 'bad'][l];
 H.Empty = ({ icon, title, text, children }) => html`<div class="empty"><${Icon} n=${icon} s=${28} /><b>${title}</b>${text ? html`<p>${text}</p>` : null}${children}</div>`;
 H.Tag = ({ s }) => html`<span class="tag ${({ Paid: 'good', Settled: 'good', Overdue: 'bad', 'Partially Paid': 'warn', 'Partly paid': 'warn' })[s] || ''}">${H.tr(s)}</span>`;
 H.MonthPick = ({ value, onChange, max }) => html`<div class="mpick"><${H.IB} icon="left" label="Previous month" onClick=${() => onChange(H.addMon(value, -1))} /><label><b>${H.monLong(value)}</b><input type="month" aria-label="Choose month" value=${value} onChange=${e => /^\d{4}-\d\d$/.test(e.target.value) && onChange(e.target.value)} /></label><${H.IB} icon="right" label="Next month" disabled=${max && value >= max} onClick=${() => onChange(H.addMon(value, 1))} /></div>`;
-H.Page = ({ title, sub, right, root, children }) => html`<header class="top">${root ? null : html`<${H.IB} icon="left" label="Back" onClick=${H.back} />`}<div class="tt"><h1>${title}</h1>${sub ? html`<p>${sub}</p>` : null}</div>${right}</header><div class="page">${children}</div>`;
+H.Page = ({ title, sub, right, root, children }) => html`<header class="top">${root ? null : html`<${H.IB} icon="left" label="Back" onClick=${H.back} />`}<div class="tt"><h1>${title}</h1>${sub ? html`<p>${sub}</p>` : null}</div>${right}<${H.HelpBtn} k=${U.route} /></header><div class="page">${children}</div>`;
 H.Card = ({ title, right, children, cls = '' }) => html`<section class="card ${cls}">${title ? html`<div class="ch"><h2>${title}</h2>${right}</div>` : null}${children}</section>`;
 H.Link = ({ onClick, children }) => html`<button type="button" class="link" onClick=${onClick}>${children}</button>`;
 H.Kv = ({ rows }) => html`<dl class="kv">${rows.filter(Boolean).map(([k, v, t]) => html`<div key=${k}><dt>${H.tr(k)}</dt><dd class=${t || ''}>${v}</dd></div>`)}</dl>`;
@@ -58,9 +58,9 @@ H.Item = ({ icon, hue, title, sub, val, vsub, tone = '', onClick, right, dim }) 
   return React.createElement(B, { className: 'item' + (dim ? ' dim' : ''), onClick, ...(onClick ? { type: 'button' } : {}) }, icon ? html`<${H.Ico} n=${icon} c=${hue} />` : null,
     html`<span class="im"><b>${title}</b>${sub ? html`<small>${sub}</small>` : null}</span>`, val != null || vsub ? html`<span class="iv"><b class=${tone}>${val}</b>${vsub ? html`<small>${vsub}</small>` : null}</span>` : null, right); };
 H.Sheet = ({ title, onSave, saveLabel = 'Save', extra, busy, children, foot }) => {
-  const r = useRef(); useEffect(() => { const k = e => { if (e.key === 'Escape' && !U.ask) H.close(); }; addEventListener('keydown', k); const old = document.activeElement; if (r.current && !r.current.contains(document.activeElement)) r.current.focus({ preventScroll: true }); return () => { removeEventListener('keydown', k); old && old.focus && old.focus({ preventScroll: true }); }; }, []);
+  const [hk] = useState(() => H.helpKey((U.sheets[U.sheets.length - 1] || {}).k)), r = useRef(); useEffect(() => { const k = e => { if (e.key === 'Escape' && !U.ask) { e.stopImmediatePropagation(); H.close(); } }; addEventListener('keydown', k); const old = document.activeElement; if (r.current && !r.current.contains(document.activeElement)) r.current.focus({ preventScroll: true }); return () => { removeEventListener('keydown', k); old && old.focus && old.focus({ preventScroll: true }); }; }, []);
   return html`<div class="scrim" onMouseDown=${e => e.target === e.currentTarget && H.close()}><form class="sheet" role="dialog" aria-modal="true" aria-label=${title} tabIndex="-1" ref=${r} onSubmit=${e => { e.preventDefault(); onSave && onSave(); }}>
-    <div class="sh"><h2>${H.tr(title)}</h2><${H.IB} icon="x" label="Close" onClick=${H.close} /></div><div class="sb">${children}</div>
+    <div class="sh"><h2>${H.tr(title)}</h2><${H.HelpBtn} k=${hk} /><${H.IB} icon="x" label="Close" onClick=${H.close} /></div><div class="sb">${children}</div>
     ${onSave || foot ? html`<div class="sf">${foot}${extra}${onSave ? html`<button class="btn pri" type="submit" disabled=${busy}>${H.tr(saveLabel)}</button>` : null}</div>` : null}</form></div>`;
 };
 H.Ask = ({ a }) => html`<div class="scrim mid" onMouseDown=${e => e.target === e.currentTarget && H.ask(null)}><div class="ask" role="alertdialog" aria-modal="true" aria-label=${a.title}><h2>${a.title}</h2><p>${a.text}</p><div>${a.acts.map((b, i) => html`<button type="button" key=${i} autoFocus=${i === a.acts.length - 1 && !b.bad} class="btn ${b.bad ? 'danger' : b.quiet ? '' : 'pri'}" onClick=${() => { H.ask(null); b.fn && b.fn(); }}>${b.label}</button>`)}<button type="button" class="btn" onClick=${() => H.ask(null)}>Cancel</button></div></div></div>`;

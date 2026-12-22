@@ -205,8 +205,8 @@ S.invoice = ({ M, mem, mon }) => {
 };
 
 /* ---- savings ---- */
-S.sav = ({ M, id, goal, dir }) => {
-  const x = M.S.tx[id]; const [f, up] = useForm(() => x ? { ...x, amt: show(x.amt) } : { amt: '', dir: dir || 'in', goal: goal || '', acc: lastAcc(M), date: M.today, stay: false }), [err, setErr] = useState('');
+S.sav = ({ M, id, goal, dir, amt: amt0 }) => {
+  const x = M.S.tx[id]; const [f, up] = useForm(() => x ? { ...x, amt: show(x.amt) } : { amt: amt0 || '', dir: dir || 'in', goal: goal || '', acc: lastAcc(M), date: M.today, stay: false }), [err, setErr] = useState('');
   const save = () => { const amt = H.parse(f.amt), e = need(f.amt); if (e) return setErr(e); const have = (f.goal ? (M.goals.find(g => g.id === f.goal) || {}).saved : M.looseSaved) || 0;
     if (f.dir === 'out' && amt > have + (x && x.dir === 'out' && (x.goal || '') === (f.goal || '') ? x.amt : 0)) return setErr(say`Only ${H.money(have)} is saved here`);
     H.save([['tx', id || H.id(), { ...(x || {}), t: 'sav', dir: f.dir, amt, goal: f.goal, acc: f.acc, date: f.date, stay: !!f.stay, note: f.note || '' }]], f.dir === 'out' ? say`${H.money(amt)} taken from savings` : say`${H.money(amt)} saved`); H.close(); };

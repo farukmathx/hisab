@@ -1,5 +1,5 @@
 /* Keeps the app shell for offline use and shows notifications. No personal records are cached here. */
-const V = 'hisab-d888828c1d', FILES = ['./', 'react.js', 'icons.js', 'i18n.js', 'bn.js', 'core.js', 'html.js', 'store.js', 'ui.js', 'forms.js', 'pages.js', 'tuition.js', 'reports.js', 'sample.js', 'config.js', 'auth.js', 'app.js', 'icon-192.png'];
+const V = 'hisab-54c3b16098', FILES = ['./', 'react.js', 'icons.js', 'i18n.js', 'bn.js', 'core.js', 'html.js', 'store.js', 'ui.js', 'forms.js', 'nudge.js', 'pages.js', 'tuition.js', 'reports.js', 'sample.js', 'help.js', 'config.js', 'auth.js', 'app.js', 'icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('hisab-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
