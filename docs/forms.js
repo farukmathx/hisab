@@ -29,18 +29,18 @@ const CatPick = ({ M, onPick, onClose }) => {
 S.tx = ({ M, id, dup, t: t0, cat, acc }) => {
   const src = M.S.tx[id || dup], isNew = !id;
   const [f, up] = useForm(() => src ? { ...src, amt: show(src.amt), date: dup ? M.today : src.date } : { t: t0 || 'exp', amt: '', cat: cat || (t0 === 'inc' ? 'salary' : ''), sub: '', acc: acc || lastAcc(M), to: '', date: M.today });
-  const [pick, setPick] = useState(false), [more, setMore] = useState(!!(src && (src.desc || src.note))), [err, setErr] = useState(''), [stay, setStay] = useState(false);
+  const [pick, setPick] = useState(false), [more, setMore] = useState(!!(src && (src.desc || src.note))), [err, setErr] = useState(''), [stay, setStay] = useState(false), [files, setFiles] = useState(id && src.files || []);
   const c = M.cat[f.sub] || M.cat[f.cat], tab = f.t;
   const swap = t => { up({ t, cat: t === 'inc' ? 'salary' : '', sub: '' }); setErr(''); };
   const save = again => {
     const amt = H.parse(f.amt), e = need(f.amt) || (tab !== 'trf' && !f.cat ? 'Choose a category' : '') || (tab === 'trf' && !f.to ? 'Choose the account the money goes to' : '') || (tab === 'trf' && f.to === f.acc ? 'Choose two different accounts' : '') || (!f.date || f.date > MAXD() ? 'Choose a valid date' : '');
     if (e) return setErr(e);
-    const base = { ...(id ? src : {}), t: tab, amt, acc: f.acc, date: f.date, desc: (f.desc || '').trim(), note: (f.note || '').trim(), pm: f.pm || pmFor(M, f.acc) };
+    const base = { ...(id ? src : {}), t: tab, amt, acc: f.acc, date: f.date, desc: (f.desc || '').trim(), note: (f.note || '').trim(), pm: f.pm || pmFor(M, f.acc), files };
     let x = tab === 'trf' ? { ...base, to: f.to } : tab === 'inc' ? { ...base, cat: f.cat, src: (f.src || '').trim() } : { ...base, cat: f.cat, sub: f.sub };
     let msg = say`${H.money(amt)} ${tab === 'inc' ? 'income' : tab === 'trf' ? 'transfer' : c.name} saved`;
-    if (tab === 'exp' && f.cat === 'save') { x = { t: 'sav', dir: 'in', amt, acc: f.acc, date: f.date, sub: f.sub, desc: base.desc, note: base.note, pm: base.pm, goal: '', ...(src && id ? { c: src.c } : {}), ...(stay ? { stay: true } : {}) }; msg = say`${H.money(amt)} added to savings`; }
+    if (tab === 'exp' && f.cat === 'save') { x = { t: 'sav', dir: 'in', amt, acc: f.acc, date: f.date, sub: f.sub, desc: base.desc, note: base.note, pm: base.pm, files, goal: '', ...(src && id ? { c: src.c } : {}), ...(stay ? { stay: true } : {}) }; msg = say`${H.money(amt)} added to savings`; }
     H.save([['tx', id || H.id(), x]], msg);
-    if (again) { up({ amt: '', desc: '', note: '' }); setErr(''); setMore(false); } else H.close();
+    if (again) { up({ amt: '', desc: '', note: '' }); setFiles([]); setErr(''); setMore(false); } else H.close();
   };
   if (pick) return html`<${Sheet} title="Category"><${CatPick} M=${M} onClose=${() => setPick(false)} onPick=${(p, s) => { up({ cat: p, sub: s }); setPick(false); setErr(''); }} /><//>`;
   const q = quick(M); if (f.sub && !q.includes(f.sub)) q.unshift(f.sub);
@@ -54,6 +54,7 @@ S.tx = ({ M, id, dup, t: t0, cat, acc }) => {
     ${tab === 'trf' ? html`<${Field} label="To account"><${Select} none="Choose" value=${f.to} onChange=${v => up('to', v)} opts=${accOpts(M, f.to).filter(o => o[0] !== f.acc)} /><//>` : null}
     <${Field} label="Date"><${DateIn} value=${f.date} max=${MAXD()} onChange=${v => up('date', v)} /><//></div>
     ${more ? html`<div class="two">${tab !== 'trf' ? html`<${Field} label="Payment method"><${Select} value=${f.pm || pmFor(M, f.acc)} onChange=${v => up('pm', v)} opts=${H.PM} /><//>` : null}<${Field} label="Description"><${Text} value=${f.desc} onChange=${v => up('desc', v)} /><//><${Field} label="Notes" wide=${true}><${Text} area=${true} value=${f.note} onChange=${v => up('note', v)} /><//></div>` : html`<button type="button" class="link" onClick=${() => setMore(true)}>Add description, method or notes</button>`}
+    <${H.FilePick} value=${files} onChange=${setFiles} />
     ${err ? html`<p class="err" role="alert">${err}</p>` : null}<//>`;
 };
 
@@ -67,6 +68,7 @@ S.txview = ({ M, id }) => {
   return html`<${Sheet} title=${i.type} foot=${html`<${Btn} kind="danger" icon="trash" onClick=${del}>Delete<//>${['exp', 'inc', 'trf'].includes(x.t) ? html`<${Btn} icon="copy" onClick=${() => { H.close(); H.open('tx', { dup: id, t: x.t }); }}>Duplicate<//>` : null}${x.t !== 'adj' ? html`<${Btn} kind="pri" icon="edit" onClick=${edit}>Edit<//>` : null}`}>
     <div class="fig"><b class=${i.tone}>${H.money(x.amt)}</b><span>${i.title}</span></div>
     <${Kv} rows=${[['Date', H.date(x.date)], x.cat && x.t !== 'tui' && ['Category', M.catName(x.cat)], x.sub && ['Subcategory', M.catName(x.sub)], x.t === 'tui' && ['Batch', (M.S.bat[x.bat] || {}).name], x.t === 'tui' && ['Billing month', H.monLong(x.mon)], x.to ? ['From', an(x.acc)] : !x.pre && ['Account', an(x.acc)], x.to && ['To', an(x.to)], x.pm && x.t !== 'trf' && ['Payment method', x.pm], x.due && ['Due date', H.date(x.due)], x.rec && ['Posted from', 'Recurring entry'], x.desc && ['Description', x.desc], x.note && ['Notes', x.note]]} />
+    <${H.EntryProof} M=${M} x=${x} />
     ${x.t === 'tui' ? html`<${Btn} kind="wide" icon="file" onClick=${() => { H.close(); H.open('receipt', { id }); }}>Receipt<//><${Btn} kind="wide" icon="user" onClick=${() => { H.close(); H.go('student', x.stu); }}>Open student<//>` : null}<//>`;
 };
 
@@ -75,7 +77,7 @@ S.pay = ({ M, id, mem: m0, mon: k0 }) => {
   const src = M.S.tx[id];
   const [f, up] = useForm(() => { const m = M.S.mem[src ? src.mem : m0]; const i = m && !src && k0 ? M.invoice(m, k0) : null;
     return { bat: m ? m.bat : '', mem: m ? m.id : '', mon: src ? src.mon : k0 || '', amt: src ? show(src.amt) : i && i.due ? show(i.due) : '', date: src ? src.date : M.today, acc: src ? src.acc : lastAcc(M), pm: src ? src.pm : '', note: src ? src.note : '' }; });
-  const [err, setErr] = useState(''), bats = M.bats.filter(b => M.mems.some(m => m.bat === b.id) && (!b.arch || b.id === f.bat));
+  const [files, setFiles] = useState(src && src.files || []), [err, setErr] = useState(''), bats = M.bats.filter(b => M.mems.some(m => m.bat === b.id) && (!b.arch || b.id === f.bat));
   const mem = M.S.mem[f.mem], paidX = src && src.mem === f.mem && src.mon === f.mon ? src.amt : 0;
   const inv = mem && f.mon ? M.invoice(mem, f.mon) : null;
   const canPay = inv ? Math.max(0, inv.fee - (inv.paid - paidX)) : 0;
@@ -88,7 +90,7 @@ S.pay = ({ M, id, mem: m0, mon: k0 }) => {
   const save = () => {
     const amt = H.parse(f.amt), e = !mem ? 'Choose a batch and a student' : !f.mon ? 'Choose the billing month' : need(f.amt) || (!inv ? 'This student was not in the batch that month' : amt > canPay && !(plan && !plan.over) ? plan && plan.over && tot ? say`${H.money(tot)} is due in all. For an advance, choose the coming month.` : say`Only ${H.money(canPay)} is due for ${H.monLong(f.mon)}. Record the rest under another month.` : !f.date ? 'Choose the payment date' : '');
     if (e) return setErr(e);
-    const g = plan ? H.id() : null, nid = id || H.id(), go = () => { H.save((plan ? plan.l : [[f.mon, amt]]).map(([mon, amt], n) => ['tx', n ? H.id() : nid, { ...(src || {}), ...(g ? { g } : {}), t: 'tui', amt, mem: mem.id, stu: mem.stu, bat: mem.bat, mon, date: f.date, acc: f.acc, pm: f.pm || pmFor(M, f.acc), note: (f.note || '').trim() }]), say`${H.money(amt)} from ${M.S.stu[mem.stu].name} saved`); H.close(); if (!id && M.prefs.rcpt) H.open('receipt', { id: nid }); };
+    const g = plan ? H.id() : null, nid = id || H.id(), go = () => { H.save((plan ? plan.l : [[f.mon, amt]]).map(([mon, amt], n) => ['tx', n ? H.id() : nid, { ...(src || {}), ...(g ? { g } : {}), t: 'tui', amt, mem: mem.id, stu: mem.stu, bat: mem.bat, mon, date: f.date, acc: f.acc, pm: f.pm || pmFor(M, f.acc), note: (f.note || '').trim(), files }]), say`${H.money(amt)} from ${M.S.stu[mem.stu].name} saved`); H.close(); if (!id && M.prefs.rcpt) H.open('receipt', { id: nid }); };
     const same = !id && inv.pays.find(p => p.amt === amt && p.date === f.date);
     same ? H.ask({ title: 'Record it again?', text: say`${H.money(amt)} from ${M.S.stu[mem.stu].name} for ${H.monLong(f.mon)} is already recorded on this date.`, acts: [{ label: 'Yes, it is a second payment', fn: go }] }) : go();
   };
@@ -102,6 +104,7 @@ S.pay = ({ M, id, mem: m0, mon: k0 }) => {
     ${plan && !plan.over ? html`<div class="note"><b>${H.tr('It will be shared between these months')}</b>${plan.l.map(([m, a]) => html`<p class="ncap" key=${m}><span>${H.monLong(m)}</span><span>${H.money(a)}</span></p>`)}</div>` : null}
     <div class="two"><${Field} label="Received in"><${Select} value=${f.acc} onChange=${v => up({ acc: v, pm: '' })} opts=${accOpts(M, f.acc)} /><//><${Field} label="Payment method"><${Select} value=${f.pm || pmFor(M, f.acc)} onChange=${v => up('pm', v)} opts=${H.PM} /><//><${Field} label="Payment date"><${DateIn} value=${f.date} max=${MAXD()} onChange=${v => up('date', v)} /><//></div>
     <${Field} label="Notes" hint="Seen only when you open the student, and in the student’s PDF"><${Text} area=${true} value=${f.note} onChange=${v => up('note', v)} /><//>${mem && amtN ? html`<${Btn} kind="sm" icon="pen" onClick=${autoNote}>Write the note for me<//>` : null}
+    <${H.FilePick} value=${files} onChange=${setFiles} />
     ${err ? html`<p class="err" role="alert">${err}</p>` : null}<//>`;
 };
 
@@ -212,13 +215,13 @@ S.invoice = ({ M, mem, mon }) => {
 
 /* ---- savings ---- */
 S.sav = ({ M, id, goal, dir, amt: amt0 }) => {
-  const x = M.S.tx[id]; const [f, up] = useForm(() => x ? { ...x, amt: show(x.amt) } : { amt: amt0 || '', dir: dir || 'in', goal: goal || '', acc: lastAcc(M), date: M.today, stay: false }), [err, setErr] = useState('');
+  const x = M.S.tx[id]; const [f, up] = useForm(() => x ? { ...x, amt: show(x.amt) } : { amt: amt0 || '', dir: dir || 'in', goal: goal || '', acc: lastAcc(M), date: M.today, stay: false }), [files, setFiles] = useState(x && x.files || []), [err, setErr] = useState('');
   const save = () => { const amt = H.parse(f.amt), e = need(f.amt); if (e) return setErr(e); const have = (f.goal ? (M.goals.find(g => g.id === f.goal) || {}).saved : M.looseSaved) || 0;
     if (f.dir === 'out' && amt > have + (x && x.dir === 'out' && (x.goal || '') === (f.goal || '') ? x.amt : 0)) return setErr(say`Only ${H.money(have)} is saved here`);
-    H.save([['tx', id || H.id(), { ...(x || {}), t: 'sav', dir: f.dir, amt, goal: f.goal, acc: f.acc, date: f.date, stay: !!f.stay, note: f.note || '' }]], f.dir === 'out' ? say`${H.money(amt)} taken from savings` : say`${H.money(amt)} saved`); H.close(); };
+    H.save([['tx', id || H.id(), { ...(x || {}), t: 'sav', dir: f.dir, amt, goal: f.goal, acc: f.acc, date: f.date, stay: !!f.stay, note: f.note || '', files }]], f.dir === 'out' ? say`${H.money(amt)} taken from savings` : say`${H.money(amt)} saved`); H.close(); };
   return html`<${Sheet} title=${id ? 'Edit savings entry' : f.dir === 'out' ? 'Take from savings' : 'Add to savings'} onSave=${save}><${Seg} label="Direction" value=${f.dir} onChange=${v => up('dir', v)} opts=${[['in', 'Save'], ['out', 'Take out']]} /><${MoneyIn} big auto=${true} aria-label="Amount" value=${f.amt} onChange=${v => up('amt', v)} />
     <div class="two"><${Field} label="Goal"><${Select} value=${f.goal || ''} onChange=${v => up('goal', v)} opts=${[['', 'General savings'], ...M.goals.filter(g => !g.arch || g.id === f.goal).map(g => [g.id, g.name])]} /><//><${Field} label=${f.stay ? 'Set aside in' : f.dir === 'out' ? 'Goes back to' : 'Comes from'}><${Select} value=${f.acc} onChange=${v => up('acc', v)} opts=${accOpts(M, f.acc)} /><//><${Field} label="Date"><${DateIn} value=${f.date} onChange=${v => up('date', v)} /><//><${Field} label="Notes"><${Text} value=${f.note} onChange=${v => up('note', v)} placeholder="DPS, FDR, cash box" /><//></div>
-    <${Toggle} on=${f.stay} onChange=${v => up('stay', v)} label="The money stays in this account" sub="It is only set aside: the balance is unchanged, but it no longer counts as available to spend" />${err ? html`<p class="err" role="alert">${err}</p>` : null}<//>`;
+    <${Toggle} on=${f.stay} onChange=${v => up('stay', v)} label="The money stays in this account" sub="It is only set aside: the balance is unchanged, but it no longer counts as available to spend" /><${H.FilePick} value=${files} onChange=${setFiles} />${err ? html`<p class="err" role="alert">${err}</p>` : null}<//>`;
 };
 S.goal = ({ M, id, name, target }) => {
   const g = M.S.goal[id]; const [f, up] = useForm(() => g ? { ...g, target: show(g.target), open: show(g.open) } : { name: name || '', target: show(target), open: '', date: '' }), [err, setErr] = useState('');
@@ -229,16 +232,16 @@ S.goal = ({ M, id, name, target }) => {
 
 /* ---- debts ---- */
 S.debt = ({ M, id, t }) => {
-  const x = M.S.tx[id]; const [f, up] = useForm(() => x ? { ...x, amt: show(x.amt) } : { t: t || 'borrow', person: '', amt: '', acc: lastAcc(M), date: M.today, due: '', pre: false }), [err, setErr] = useState(''), paid = id ? M.debt[id].paid : 0;
-  const save = () => { const amt = H.parse(f.amt), e = need(f.amt) || (!f.person.trim() ? 'Enter the person’s name' : '') || (amt < paid ? say`${H.money(paid)} has already been repaid` : ''); if (e) return setErr(e); H.save([['tx', id || H.id(), { ...(x || {}), t: f.t, person: f.person.trim(), amt, acc: f.acc, date: f.date, due: f.due, pre: !!f.pre, note: f.note || '' }]], 'Saved'); H.close(); };
+  const x = M.S.tx[id]; const [f, up] = useForm(() => x ? { ...x, amt: show(x.amt) } : { t: t || 'borrow', person: '', amt: '', acc: lastAcc(M), date: M.today, due: '', pre: false }), [files, setFiles] = useState(x && x.files || []), [err, setErr] = useState(''), paid = id ? M.debt[id].paid : 0;
+  const save = () => { const amt = H.parse(f.amt), e = need(f.amt) || (!f.person.trim() ? 'Enter the person’s name' : '') || (amt < paid ? say`${H.money(paid)} has already been repaid` : ''); if (e) return setErr(e); H.save([['tx', id || H.id(), { ...(x || {}), t: f.t, person: f.person.trim(), amt, acc: f.acc, date: f.date, due: f.due, pre: !!f.pre, note: f.note || '', files }]], 'Saved'); H.close(); };
   return html`<${Sheet} title=${id ? 'Edit debt' : f.t === 'borrow' ? 'Money I borrowed' : 'Money I lent'} onSave=${save}>${!id ? html`<${Seg} label="Type" value=${f.t} onChange=${v => up('t', v)} opts=${[['borrow', 'I borrowed'], ['lend', 'I lent']]} />` : null}<${MoneyIn} big auto=${true} aria-label="Amount" value=${f.amt} onChange=${v => up('amt', v)} />
     <div class="two"><${Field} label="Person"><${Text} value=${f.person} onChange=${v => up('person', v)} /><//><${Field} label=${f.t === 'borrow' ? 'Received in' : 'Given from'}><${Select} value=${f.acc} onChange=${v => up('acc', v)} opts=${accOpts(M, f.acc)} disabled=${f.pre} /><//><${Field} label="Date"><${DateIn} value=${f.date} onChange=${v => up('date', v)} /><//><${Field} label="Due date"><${DateIn} value=${f.due} onChange=${v => up('due', v)} /><//><${Field} label="Notes" wide=${true}><${Text} value=${f.note} onChange=${v => up('note', v)} /><//></div>
-    <${Toggle} on=${f.pre} onChange=${v => up('pre', v)} label="This happened before I started HISAB" sub="Records the debt without changing an account balance" />${err ? html`<p class="err" role="alert">${err}</p>` : null}<//>`;
+    <${Toggle} on=${f.pre} onChange=${v => up('pre', v)} label="This happened before I started HISAB" sub="Records the debt without changing an account balance" /><${H.FilePick} value=${files} onChange=${setFiles} hint="A photo of the handwritten note or the bKash screenshot" />${err ? html`<p class="err" role="alert">${err}</p>` : null}<//>`;
 };
 S.repay = ({ M, id, debt }) => {
-  const x = M.S.tx[id], d = M.debt[x ? x.debt : debt], left = d.left + (x ? x.amt : 0); const [f, up] = useForm(() => x ? { ...x, amt: show(x.amt) } : { amt: show(left), acc: lastAcc(M), date: M.today }), [err, setErr] = useState('');
-  return html`<${Sheet} title=${d.t === 'borrow' ? say`Repay ${d.person}` : say`${d.person} paid back`} onSave=${() => { const amt = H.parse(f.amt), e = need(f.amt) || (amt > left ? say`Only ${H.money(left)} is left` : ''); if (e) return setErr(e); H.save([['tx', id || H.id(), { ...(x || {}), t: d.t === 'borrow' ? 'repay' : 'back', debt: d.id, amt, acc: f.acc, date: f.date, note: f.note || '' }]], 'Repayment saved'); H.close(); }}>
-    <${MoneyIn} big auto=${true} aria-label="Amount" value=${f.amt} onChange=${v => up('amt', v)} /><p class="mut">${H.money(left)} of ${H.money(d.amt)} is left.</p><div class="two"><${Field} label=${d.t === 'borrow' ? 'Paid from' : 'Received in'}><${Select} value=${f.acc} onChange=${v => up('acc', v)} opts=${accOpts(M, f.acc)} /><//><${Field} label="Date"><${DateIn} value=${f.date} onChange=${v => up('date', v)} /><//></div>${err ? html`<p class="err" role="alert">${err}</p>` : null}<//>`;
+  const x = M.S.tx[id], d = M.debt[x ? x.debt : debt], left = d.left + (x ? x.amt : 0); const [f, up] = useForm(() => x ? { ...x, amt: show(x.amt) } : { amt: show(left), acc: lastAcc(M), date: M.today }), [files, setFiles] = useState(x && x.files || []), [err, setErr] = useState('');
+  return html`<${Sheet} title=${d.t === 'borrow' ? say`Repay ${d.person}` : say`${d.person} paid back`} onSave=${() => { const amt = H.parse(f.amt), e = need(f.amt) || (amt > left ? say`Only ${H.money(left)} is left` : ''); if (e) return setErr(e); H.save([['tx', id || H.id(), { ...(x || {}), t: d.t === 'borrow' ? 'repay' : 'back', debt: d.id, amt, acc: f.acc, date: f.date, note: f.note || '', files }]], 'Repayment saved'); H.close(); }}>
+    <${MoneyIn} big auto=${true} aria-label="Amount" value=${f.amt} onChange=${v => up('amt', v)} /><p class="mut">${H.money(left)} of ${H.money(d.amt)} is left.</p><div class="two"><${Field} label=${d.t === 'borrow' ? 'Paid from' : 'Received in'}><${Select} value=${f.acc} onChange=${v => up('acc', v)} opts=${accOpts(M, f.acc)} /><//><${Field} label="Date"><${DateIn} value=${f.date} onChange=${v => up('date', v)} /><//><${Field} label="Notes" wide=${true}><${Text} value=${f.note} onChange=${v => up('note', v)} /><//></div><${H.FilePick} value=${files} onChange=${setFiles} />${err ? html`<p class="err" role="alert">${err}</p>` : null}<//>`;
 };
 
 /* ---- recurring ---- */

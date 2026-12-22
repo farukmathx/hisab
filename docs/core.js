@@ -33,7 +33,7 @@ const clampDay = (m, d) => m + '-' + pad(Math.min(Math.max(1, d), dim(m)));
 const addDays = (s, n) => { const d = mk(s); d.setDate(d.getDate() + n); return iso(d); };
 const days = (a, b) => Math.round((mk(b) - mk(a)) / 864e5);
 const monsBetween = (a, b) => { const o = []; for (let m = a; m <= b && o.length < 600; m = addMon(m, 1)) o.push(m); return o; };
-const KINDS = ['acc', 'cat', 'tx', 'bat', 'stu', 'mem', 'inv', 'bud', 'goal', 'rec', 'set', 'att'];
+const KINDS = ['acc', 'cat', 'tx', 'bat', 'stu', 'mem', 'inv', 'bud', 'goal', 'rec', 'set', 'att', 'doc'];
 const empty = () => Object.fromEntries(KINDS.map(k => [k, {}]));
 
 /* ---------- defaults (kept in code; only changes are saved) ---------- */

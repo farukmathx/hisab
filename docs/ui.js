@@ -80,7 +80,7 @@ H.txInfo = (M, x) => {
     default: { const d = M.S.tx[x.debt] || {}; return { title: x.t === 'repay' ? say`Repaid ${d.person || ''}` : say`${d.person || ''} paid back`, sub: [an(x.acc)], icon: 'hands', v: H.num(x.amt), tone: 'mut', type: x.t === 'repay' ? 'Debt repayment' : 'Money received back' }; }
   }
 };
-H.TxRow = ({ M, x, date }) => { const i = H.txInfo(M, x); return html`<${H.Item} icon=${i.icon} title=${i.title} sub=${[date && H.date(x.date), ...i.sub].filter(Boolean).join(' · ')} val=${i.v} tone=${i.tone} onClick=${() => H.open('txview', { id: x.id })} />`; };
+H.TxRow = ({ M, x, date }) => { const i = H.txInfo(M, x); return html`<${H.Item} icon=${i.icon} title=${i.title} sub=${[date && H.date(x.date), ...i.sub, (x.files || []).length && H.tr('has proof')].filter(Boolean).join(' · ')} val=${i.v} tone=${i.tone} onClick=${() => H.open('txview', { id: x.id })} />`; };
 H.TxDays = ({ M, list, step = 60 }) => {
   const [n, setN] = useState(step), g = []; list.slice(0, n).forEach(x => { const l = g[g.length - 1]; l && l.d === x.date ? l.x.push(x) : g.push({ d: x.date, x: [x] }); });
   const T = M.today, nm = d => d === T ? 'Today' : d === H.addDays(T, -1) ? 'Yesterday' : H.mk(d).toLocaleDateString(H.dict ? 'bn-BD' : 'en-GB', { weekday: 'long' });

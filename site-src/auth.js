@@ -19,6 +19,13 @@ const token = async () => {
   return refreshing;
 };
 const api = async (path, o = {}) => call(path, { ...o, headers: { ...o.headers, Authorization: 'Bearer ' + await token() } });
+/* files live in the private folder named after the person */
+const at = i => `/storage/v1/object/proofs/${S.uid}/${i}`;
+const file = {
+  put: async (i, blob) => { let r; try { r = await fetch(url + at(i), { method: 'POST', body: blob, headers: { apikey: key, Authorization: 'Bearer ' + await token(), 'Content-Type': blob.type, 'x-upsert': 'false' } }); } catch { throw { code: 'unavailable' }; } if (!r.ok) { const j = await r.json().catch(() => ({})); if (r.status === 409 || String(j.statusCode) === '409' || j.error === 'Duplicate') return; throw { code: 'refused', status: r.status, msg: j.message }; } },
+  get: async i => { const r = await fetch(`${url}/storage/v1/object/authenticated/proofs/${S.uid}/${i}`, { headers: { apikey: key, Authorization: 'Bearer ' + await token() } }); if (!r.ok) throw { code: 'refused', status: r.status }; return r.blob(); },
+  del: async i => { try { await api('/storage/v1/object/proofs', { method: 'DELETE', body: JSON.stringify({ prefixes: [`${S.uid}/${i}`] }) }); } catch (e) { if (e.code === 'unavailable') throw e; } },
+};
 const rpc = (fn, b) => api('/rest/v1/rpc/' + fn, { method: 'POST', body: JSON.stringify(b || {}) });
 
 /* the same small interface the storage layer uses inside Claude */
@@ -75,13 +82,13 @@ const Login = () => {
     ${mode !== 'new' ? html`<div class="lsw"><button type="button" class="link" onClick=${() => sw(mode === 'in' ? 'up' : 'in')}>${mode === 'in' ? 'I am new here' : 'I already have an account'}</button>${mode === 'in' ? html`<button type="button" class="link" onClick=${() => sw('forgot')}>Forgot password</button>` : null}</div>` : null}
     <button type="button" class="link lg-b" onClick=${() => { H.setLang(H.lang === 'bn' ? 'en' : 'bn'); H.setU({}); }}>${H.lang === 'bn' ? 'Use English' : 'বাংলায় দেখুন'}</button></div></main>`;
 };
-const leave = async () => { try { await push.disable(); await api('/auth/v1/logout', { method: 'POST' }); } catch { } const u = S && S.uid; keep(null); LS.del('hisab:uid'); LS.del(`hisab:${u}:mirror`); LS.del(`hisab:${u}:outbox`); location.hash = ''; location.reload(); };
-const Account = () => { const n = H.store.st.pending; return html`<${H.Card} title="Email"><p>${say`Signed in as ${S.email || ''}`}</p><${H.Btn} icon="logout" onClick=${() => H.ask({ title: H.tr('Sign out?'), text: H.tr('Your records stay in your account. They are removed from this device.') + (n ? ' ' + say`${n} entries have not been uploaded yet and would be lost.` : ''), acts: [{ label: H.tr('Sign out'), bad: true, fn: leave }] })}>Sign out<//><//>`; };
+const leave = async () => { try { await push.disable(); await api('/auth/v1/logout', { method: 'POST' }); } catch { } const u = S && S.uid; keep(null); LS.del('hisab:uid'); LS.del(`hisab:${u}:mirror`); LS.del(`hisab:${u}:outbox`); await H.wipeFiles(); location.hash = ''; location.reload(); };
+const Account = () => { const n = H.store.st.pending + H.filesWaiting; return html`<${H.Card} title="Email"><p>${say`Signed in as ${S.email || ''}`}</p><${H.Btn} icon="logout" onClick=${() => H.ask({ title: H.tr('Sign out?'), text: H.tr('Your records stay in your account. They are removed from this device.') + (n ? ' ' + say`${n} entries have not been uploaded yet and would be lost.` : ''), acts: [{ label: H.tr('Sign out'), bad: true, fn: leave }] })}>Sign out<//><//>`; };
 const PushCard = ({ M, set }) => { const [on, setOn] = useState(null); useEffect(() => { push.on().then(setOn); }, []);
   return html`<${H.Card} title="Notifications on this phone"><${H.Toggle} on=${on} label="Send to this phone" sub="Sent once a day, even when HISAB is closed" onChange=${async v => { if (v) setOn(!!await push.enable()); else { await push.disable(); setOn(false); } }} />${on ? html`<${H.Field} label="Time"><${H.Select} value=${M.prefs.pushHour} onChange=${v => set({ pushHour: +v })} opts=${Array.from({ length: 17 }, (_, i) => i + 7).map(h => [h, H.dg(h % 12 || 12) + (h < 12 ? ' AM' : ' PM')])} /><//><${H.Toggle} on=${M.prefs.nt.daily} label="If I recorded nothing today" onChange=${v => set({ nt: { ...M.prefs.nt, daily: v } })} /><${H.Btn} icon="bell" onClick=${push.test}>Send a test<//>` : null}<//>`; };
 
 /* links from confirmation and password emails arrive in the address */
 const q = new URLSearchParams(location.hash.slice(1)); if (q.get('access_token')) { keep({ access_token: q.get('access_token'), refresh_token: q.get('refresh_token'), expires_in: +q.get('expires_in') }); recover = q.get('type') === 'recovery'; history.replaceState(null, '', here); }
-H.auth = { ok: () => !!S && !recover, Login, Account, PushCard, ready: (async () => { if (S && !S.uid) try { const u = await api('/auth/v1/user'); S.uid = u.id; S.email = u.email; LS.set(SK, S); } catch { keep(null); } if (S && !recover) H.remote = remote(S.uid); })() };
+H.auth = { file, ok: () => !!S && !recover, Login, Account, PushCard, ready: (async () => { if (S && !S.uid) try { const u = await api('/auth/v1/user'); S.uid = u.id; S.email = u.email; LS.set(SK, S); } catch { keep(null); } if (S && !recover) H.remote = remote(S.uid); })() };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 }
