@@ -86,12 +86,15 @@ H.pdf = async (list, top) => {
   const who = (H.M && H.M.prefs.name) || ''; let y;
   const head = first => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, HH); g.fillStyle = '#0e3b2c'; g.fillRect(0, 0, W, 14); g.textBaseline = 'alphabetic'; g.textAlign = 'left'; y = 92; if (first) { font(600, 40); g.fillStyle = '#14201b'; g.fillText(r.title, PX, y); font(400, 22); g.fillStyle = '#5b6862'; g.fillText([r.sub, who].filter(Boolean).join('   ·   '), PX, y + 36); g.textAlign = 'right'; font(600, 26); g.fillStyle = '#0e3b2c'; g.fillText(top || 'HISAB', W - PX, y); y += 92; } row(r.cols.map(c => c.n), 600, '#5b6862'); g.fillStyle = '#14201b'; g.fillRect(PX, y - 8, inner, 2); y += 8; };
   const row = (v, w, col) => { font(w, S); g.fillStyle = col; let x = PX; v.forEach((s, i) => { const rt = !!r.cols[i].t; g.textAlign = rt ? 'right' : 'left'; g.fillText(fit(s || "", ws[i] - 22), rt ? x + ws[i] - 22 : x, y + 20); x += ws[i]; }); y += 38; };
-  const flush = async () => pages.push({ b: new Uint8Array(await (await new Promise(ok => cv.toBlob(ok, 'image/jpeg', .9))).arrayBuffer()), w: W, h: HH });
+  const flush = async () => { font(400, 18); g.fillStyle = '#5b6862'; g.textAlign = 'left'; g.fillText('Generated on ' + H.inEnglish(H.stamp), PX, HH - 40); g.textAlign = 'right'; g.fillText('Page ' + (pages.length + 1), W - PX, HH - 40); pages.push(await H.pdfPage(cv)); };
   head(true); const data = all.slice(1);
   for (let i = 0; i < data.length; i++) { const tot = r.total && i === data.length - 1; if (y > HH - 120) { await flush(); head(false); } if (tot) { g.fillStyle = '#14201b'; g.fillRect(PX, y - 6, inner, 2); y += 8; } row(data[i], tot ? 600 : 400, '#14201b'); if (!tot) { g.fillStyle = '#e4e8e5'; g.fillRect(PX, y - 9, inner, 1); } }
   if (r.foot) { font(400, 19); g.fillStyle = '#5b6862'; g.textAlign = 'left'; g.fillText(r.foot, PX, y + 28); } await flush();
   }
-  /* write the file */
+  return H.pdfFile(pages);
+};
+H.pdfPage = async cv => ({ b: new Uint8Array(await (await new Promise(ok => cv.toBlob(ok, 'image/jpeg', .9))).arrayBuffer()), w: cv.width, h: cv.height });
+H.pdfFile = pages => {
   const E = new TextEncoder(), parts = []; let at = 0; const off = [], add = x => { const b = typeof x === 'string' ? E.encode(x) : x; parts.push(b); at += b.length; }, obj = (n, s) => { off[n] = at; add(`${n} 0 obj\n${s}\nendobj\n`); }, N = pages.length;
   add('%PDF-1.4\n'); obj(1, '<</Type/Catalog/Pages 2 0 R>>'); obj(2, `<</Type/Pages/Count ${N}/Kids[${pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}]>>`);
   pages.forEach((p, i) => { const n = 3 + i * 3, pw = p.w > p.h ? 842 : 595, ph = p.w > p.h ? 595 : 842, c = `q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`; obj(n, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</I ${n + 2} 0 R>>>>/Contents ${n + 1} 0 R>>`); obj(n + 1, `<</Length ${c.length}>>\nstream\n${c}\nendstream`); off[n + 2] = at; add(`${n + 2} 0 obj\n<</Type/XObject/Subtype/Image/Width ${p.w}/Height ${p.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${p.b.length}>>\nstream\n`); add(p.b); add('\nendstream\nendobj\n'); });

@@ -79,12 +79,16 @@ S.pay = ({ M, id, mem: m0, mon: k0 }) => {
   const mem = M.S.mem[f.mem], paidX = src && src.mem === f.mem && src.mon === f.mon ? src.amt : 0;
   const inv = mem && f.mon ? M.invoice(mem, f.mon) : null;
   const canPay = inv ? Math.max(0, inv.fee - (inv.paid - paidX)) : 0;
+  /* money for several months at once goes to this month first, then the oldest due */
+  const tot = mem ? M.memInvs(mem).reduce((a, i) => a + i.due, 0) + (paidX && f.mon <= M.mon ? paidX : 0) : 0, amtN = H.parse(f.amt || '0') || 0;
+  const plan = !id && inv && amtN > canPay ? (() => { let r = amtN; const l = []; const take = (mon, d) => { const a = Math.min(r, d); if (a > 0) { l.push([mon, a]); r -= a; } }; take(f.mon, canPay); M.memInvs(mem).filter(i => i.due && i.mon !== f.mon).forEach(i => take(i.mon, i.due)); return { l, over: r }; })() : null;
+  const autoNote = () => { const left = Math.max(0, tot - (f.mon > M.mon && !plan ? 0 : amtN)), t = say`${H.date(f.date)}: gave ${H.money(amtN)}, ${left ? say`${H.money(left)} still due` : H.tr('nothing due')}.`; up('note', [(f.note || '').trim(), t].filter(Boolean).join('\n')); };
   const pickMem = v => { const m = M.S.mem[v]; if (!m) return up({ mem: '', mon: '', amt: '' }); const u = M.memInvs(m).find(i => i.due > 0); const mon = u ? u.mon : M.mon; const i = M.invoice(m, mon); up({ mem: v, bat: m.bat, mon, amt: i && i.due ? show(i.due) : '' }); setErr(''); };
   const mons = mem ? [...new Set([...M.memMonths(mem), ...[0, 1, 2, 3].map(n => H.addMon(M.mon, n)).filter(m => H.inSpan(mem, m)), f.mon])].filter(Boolean).sort().reverse() : [];
   const save = () => {
-    const amt = H.parse(f.amt), e = !mem ? 'Choose a batch and a student' : !f.mon ? 'Choose the billing month' : need(f.amt) || (!inv ? 'This student was not in the batch that month' : amt > canPay ? say`Only ${H.money(canPay)} is due for ${H.monLong(f.mon)}. Record the rest under another month.` : !f.date ? 'Choose the payment date' : '');
+    const amt = H.parse(f.amt), e = !mem ? 'Choose a batch and a student' : !f.mon ? 'Choose the billing month' : need(f.amt) || (!inv ? 'This student was not in the batch that month' : amt > canPay && !(plan && !plan.over) ? plan && plan.over && tot ? say`${H.money(tot)} is due in all. For an advance, choose the coming month.` : say`Only ${H.money(canPay)} is due for ${H.monLong(f.mon)}. Record the rest under another month.` : !f.date ? 'Choose the payment date' : '');
     if (e) return setErr(e);
-    const go = () => { H.save([['tx', id || H.id(), { ...(src || {}), t: 'tui', amt, mem: mem.id, stu: mem.stu, bat: mem.bat, mon: f.mon, date: f.date, acc: f.acc, pm: f.pm || pmFor(M, f.acc), note: (f.note || '').trim() }]], say`${H.money(amt)} from ${M.S.stu[mem.stu].name} saved`); H.close(); };
+    const g = plan ? H.id() : null, go = () => { H.save((plan ? plan.l : [[f.mon, amt]]).map(([mon, amt]) => ['tx', id || H.id(), { ...(src || {}), ...(g ? { g } : {}), t: 'tui', amt, mem: mem.id, stu: mem.stu, bat: mem.bat, mon, date: f.date, acc: f.acc, pm: f.pm || pmFor(M, f.acc), note: (f.note || '').trim() }]), say`${H.money(amt)} from ${M.S.stu[mem.stu].name} saved`); H.close(); };
     const same = !id && inv.pays.find(p => p.amt === amt && p.date === f.date);
     same ? H.ask({ title: 'Record it again?', text: say`${H.money(amt)} from ${M.S.stu[mem.stu].name} for ${H.monLong(f.mon)} is already recorded on this date.`, acts: [{ label: 'Yes, it is a second payment', fn: go }] }) : go();
   };
@@ -93,9 +97,11 @@ S.pay = ({ M, id, mem: m0, mon: k0 }) => {
   return html`<${Sheet} title=${id ? 'Edit tuition payment' : 'Record tuition payment'} onSave=${save} saveLabel="Save payment">
     <div class="two"><${Field} label="Batch"><${Select} none="Choose batch" value=${f.bat} onChange=${v => up({ bat: v, mem: '', mon: '', amt: '' })} opts=${bats.map(b => [b.id, b.name])} /><//><${Field} label="Student"><${Select} none="Choose student" value=${f.mem} onChange=${pickMem} opts=${list} disabled=${!f.bat} /><//></div>
     ${mem ? html`<${Field} label="Billing month"><${Select} value=${f.mon} onChange=${v => { const i = M.invoice(mem, v); up({ mon: v, amt: i && i.due ? show(i.due) : '' }); setErr(''); }} opts=${mons.map(m => { const i = M.invoice(mem, m); return [m, H.monLong(m) + (i ? i.due ? say` · ${H.money(i.due)} due` : ' · paid' : '')]; })} /><//>` : null}
-    ${inv ? html`<${H.Stats} rows=${[['Monthly fee', H.money(inv.fee)], ['Already paid', H.money(inv.paid - paidX)], ['Due now', H.money(canPay), canPay ? 'warn' : 'good']]} />` : null}
-    <${MoneyIn} big aria-label="Amount received" value=${f.amt} onChange=${v => up('amt', v)} />
-    <div class="two"><${Field} label="Received in"><${Select} value=${f.acc} onChange=${v => up({ acc: v, pm: '' })} opts=${accOpts(M, f.acc)} /><//><${Field} label="Payment method"><${Select} value=${f.pm || pmFor(M, f.acc)} onChange=${v => up('pm', v)} opts=${H.PM} /><//><${Field} label="Payment date"><${DateIn} value=${f.date} max=${MAXD()} onChange=${v => up('date', v)} /><//><${Field} label="Notes"><${Text} value=${f.note} onChange=${v => up('note', v)} /><//></div>
+    ${inv ? html`<${H.Stats} rows=${[['Monthly fee', H.money(inv.fee)], ['Already paid', H.money(inv.paid - paidX)], ['Due now', H.money(canPay), canPay ? 'warn' : 'good'], tot > canPay && ['Due in all months', H.money(tot), 'bad']]} />` : null}
+    <${MoneyIn} big aria-label="Amount received" value=${f.amt} onChange=${v => { up('amt', v); setErr(''); }} />
+    ${plan && !plan.over ? html`<div class="note"><b>${H.tr('It will be shared between these months')}</b>${plan.l.map(([m, a]) => html`<p class="ncap" key=${m}><span>${H.monLong(m)}</span><span>${H.money(a)}</span></p>`)}</div>` : null}
+    <div class="two"><${Field} label="Received in"><${Select} value=${f.acc} onChange=${v => up({ acc: v, pm: '' })} opts=${accOpts(M, f.acc)} /><//><${Field} label="Payment method"><${Select} value=${f.pm || pmFor(M, f.acc)} onChange=${v => up('pm', v)} opts=${H.PM} /><//><${Field} label="Payment date"><${DateIn} value=${f.date} max=${MAXD()} onChange=${v => up('date', v)} /><//></div>
+    <${Field} label="Notes" hint="Seen only when you open the student, and in the student’s PDF"><${Text} area=${true} value=${f.note} onChange=${v => up('note', v)} /><//>${mem && amtN ? html`<${Btn} kind="sm" icon="pen" onClick=${autoNote}>Write the note for me<//>` : null}
     ${err ? html`<p class="err" role="alert">${err}</p>` : null}<//>`;
 };
 
@@ -126,7 +132,7 @@ S.student = ({ M, id, bat }) => {
     if (how === 'new' && !n) return setErr('Enter the student’s name'); if (how === 'old' && !pick) return setErr('Choose a student'); if (!f.bat) return setErr('Choose a batch'); if (isNaN(H.parse(f.fee || '0'))) return setErr('Enter the monthly fee as a number'); if (!f.join) return setErr('Choose the joining date');
     const go = () => {
       const k = how === 'old' ? pick : H.id(), ch = [];
-      if (how === 'new') ch.push(['stu', k, { name: n, cls: f.cls, subj: f.subj, school: f.school, guard: f.guard, phone: f.phone, note: f.note }]);
+      if (how === 'new') ch.push(['stu', k, { name: n, cls: f.cls, subj: f.subj, school: f.school, guard: f.guard, phone: f.phone, wa: f.wa || '', note: f.note }]);
       ch.push(['mem', H.id(), newMem(f, k, f.bat)]); H.save(ch, say`${how === 'old' ? M.S.stu[pick].name : n} added`);
       if (again) { up({ ...blank(f.bat), fee: f.fee, join: f.join, dueDay: f.dueDay }); setPick(''); setErr(''); } else H.close();
     };
@@ -137,13 +143,13 @@ S.student = ({ M, id, bat }) => {
     ${!id && others.length ? html`<${Seg} label="Student" value=${how} onChange=${v => { setHow(v); setErr(''); }} opts=${[['new', 'New student'], ['old', 'Existing student']]} />` : null}
     ${how === 'old' ? html`<${Field} label="Student"><${Select} none="Choose student" value=${pick} onChange=${setPick} opts=${others.map(x => [x.id, x.name + (x.cls ? ' · Class ' + x.cls : '')])} /><//>` : html`<${Field} label="Student name"><${Text} value=${f.name} onChange=${v => up('name', v)} autoFocus=${!id} /><//>`}
     ${!id ? html`${!b0 ? html`<${Field} label="Batch"><${Select} none="Choose batch" value=${f.bat} onChange=${setBat} opts=${M.bats.filter(b => !b.arch).map(b => [b.id, b.name])} /><//>` : null}${memFields(M, f, up)}` : null}
-    ${how === 'new' ? html`<div class="two"><${Field} label="Class"><${Text} value=${f.cls} onChange=${v => up('cls', v)} /><//><${Field} label="Subject"><${Text} value=${f.subj} onChange=${v => up('subj', v)} /><//><${Field} label="School (optional)"><${Text} value=${f.school} onChange=${v => up('school', v)} /><//><${Field} label="Guardian (optional)"><${Text} value=${f.guard} onChange=${v => up('guard', v)} /><//><${Field} label="Guardian phone (optional)"><${Text} value=${f.phone} onChange=${v => up('phone', v)} inputMode="tel" /><//><${Field} label="Notes" wide=${true}><${Text} area=${true} value=${f.note} onChange=${v => up('note', v)} /><//></div>` : null}
+    ${how === 'new' ? html`<div class="two"><${Field} label="Class"><${Text} value=${f.cls} onChange=${v => up('cls', v)} /><//><${Field} label="Subject"><${Text} value=${f.subj} onChange=${v => up('subj', v)} /><//><${Field} label="School (optional)"><${Text} value=${f.school} onChange=${v => up('school', v)} /><//><${Field} label="Guardian (optional)"><${Text} value=${f.guard} onChange=${v => up('guard', v)} /><//><${Field} label="Mobile number for SMS"><${Text} value=${f.phone} onChange=${v => up('phone', v)} inputMode="tel" /><//><${Field} label="WhatsApp number" hint="Leave empty if it is the same"><${Text} value=${f.wa} onChange=${v => up('wa', v)} inputMode="tel" /><//><${Field} label="Notes" wide=${true}><${Text} area=${true} value=${f.note} onChange=${v => up('note', v)} /><//></div>` : null}
     ${err ? html`<p class="err" role="alert">${err}</p>` : null}<//>`;
 };
 /* the whole batch on one screen: names and fees */
 const blankRows = n => Array.from({ length: n }, () => ({ k: H.id(), name: '', fee: '' }));
 S.roster = ({ M, bat }) => {
-  const b = M.S.bat[bat], [name, setName] = useState(b.name), [fee, setFee] = useState(b.fee ? show(b.fee) : ''), [from, setFrom] = useState(M.mon), [err, setErr] = useState('');
+  const b = M.S.bat[bat], [name, setName] = useState(b.name), [fee, setFee] = useState(b.fee ? show(b.fee) : ''), [from, setFrom] = useState(M.mon), [jn, setJn] = useState(M.today), [err, setErr] = useState('');
   const [R, setR] = useState(() => { const old = M.mems.filter(m => m.bat === bat && H.isOpen(m)).map(m => ({ k: m.id, m, name: M.S.stu[m.stu].name, fee: show(H.feeAt(m, M.mon)) })).sort((x, y) => x.name.localeCompare(y.name)); return [...old, ...blankRows(Math.max(10 - old.length, 3))]; });
   const set = (k, p) => setR(R.map(r => r.k === k ? { ...r, ...p } : r));
   const save = () => {
@@ -162,7 +168,7 @@ S.roster = ({ M, bat }) => {
           if (f !== H.feeAt(r.m, M.mon)) ch.push(['mem', r.m.id, { ...r.m, fees: H.setFee(r.m.fees, r.m.fees[0].from > M.mon ? r.m.fees[0].from : M.mon, f) }]);
         } else if (t) {
           const old = same && twin(t), k = old ? old.id : H.id(); if (!old) ch.push(['stu', k, { name: t, cls: b.cls || '', subj: b.subj || '' }]);
-          ch.push(['mem', H.id(), { stu: k, bat, dueDay: +M.prefs.dueDay, join: from === M.mon ? M.today : H.monStart(from), fees: [{ from, fee: f }], spans: [{ from, to: null }] }]);
+          ch.push(['mem', H.id(), { stu: k, bat, dueDay: +M.prefs.dueDay, join: jn || M.today, fees: [{ from, fee: f }], spans: [{ from, to: null }] }]);
         }
       }
       if (ch.length) H.save(ch, 'List saved'); H.close();
@@ -170,7 +176,7 @@ S.roster = ({ M, bat }) => {
     const twin = t => M.stus.find(x => !x.arch && x.name.toLowerCase() === t.toLowerCase() && !M.mems.some(m => m.stu === x.id && m.bat === bat)), tw = R.filter(r => !r.m && r.name.trim() && twin(r.name.trim())).map(r => r.name.trim());
     tw.length ? H.ask({ title: 'Is this the same student?', text: say`Already in another batch: ${tw.join(', ')}.`, acts: [{ label: 'Yes, the same student', fn: () => put(true) }, { label: 'No, a different student', quiet: true, fn: () => put(false) }] }) : put(false);
   };
-  return html`<${Sheet} title="Names and fees" onSave=${save} extra=${html`<${Btn} icon="plus" onClick=${() => setR([...R, ...blankRows(10)])}>10 more rows<//>`}><div class="two"><${Field} label="Batch name"><${Text} value=${name} onChange=${setName} /><//><${Field} label="Fee for everyone"><${MoneyIn} value=${fee} onChange=${setFee} /><//><${Field} label="First month to charge new names" wide=${true}><${H.MonIn} value=${from} onChange=${setFrom} from=${H.addMon(M.mon, -6)} to=${H.addMon(M.mon, 1)} /><//></div>
+  return html`<${Sheet} title="Names and fees" onSave=${save} extra=${html`<${Btn} icon="plus" onClick=${() => setR([...R, ...blankRows(10)])}>10 more rows<//>`}><div class="two"><${Field} label="Batch name"><${Text} value=${name} onChange=${setName} /><//><${Field} label="Fee for everyone"><${MoneyIn} value=${fee} onChange=${setFee} /><//><${Field} label="New names joined on" hint="Change one student’s date from their page"><${DateIn} value=${jn} onChange=${setJn} /><//><${Field} label="First month to charge new names"><${H.MonIn} value=${from} onChange=${setFrom} from=${H.addMon(M.mon, -6)} to=${H.addMon(M.mon, 1)} /><//></div>
     <p class="mut">Write one name on each line. Leave the fee empty if it is the same for everyone. Empty lines are not saved.</p>
     <div class="rost">${R.map((r, i) => html`<div key=${r.k}><b>${H.dg(i + 1)}</b><${Text} aria-label="Student name" value=${r.name} onChange=${v => set(r.k, { name: v })} placeholder="Student name" /><${MoneyIn} aria-label="Monthly fee" value=${r.fee} onChange=${v => set(r.k, { fee: v })} placeholder=${fee || '0'} /></div>`)}</div>${err ? html`<p class="err" role="alert">${err}</p>` : null}<//>`;
 };
@@ -184,12 +190,12 @@ S.joinbatch = ({ M, stu }) => {
 };
 S.member = ({ M, id }) => {
   const m = M.S.mem[id], open = H.isOpen(m), last = m.fees[m.fees.length - 1];
-  const [f, up] = useForm(() => ({ fee: show(H.feeAt(m, M.mon)), from: M.mon, dueDay: String(m.dueDay || 10) })), [err, setErr] = useState('');
-  const save = () => { const fee = H.parse(f.fee || '0'); if (isNaN(fee)) return setErr('Enter the fee as a number'); H.save([['mem', id, { ...m, dueDay: +f.dueDay, fees: fee === H.feeAt(m, f.from) ? m.fees : H.setFee(m.fees, f.from, fee) }]], 'Fee settings saved'); H.close(); };
+  const [f, up] = useForm(() => ({ fee: show(H.feeAt(m, M.mon)), from: M.mon, join: m.join, dueDay: String(m.dueDay || 10) })), [err, setErr] = useState('');
+  const save = () => { const fee = H.parse(f.fee || '0'); if (isNaN(fee)) return setErr('Enter the fee as a number'); if (!f.join) return setErr('Choose the joining date'); H.save([['mem', id, { ...m, join: f.join, dueDay: +f.dueDay, fees: fee === H.feeAt(m, f.from) ? m.fees : H.setFee(m.fees, f.from, fee) }]], 'Fee settings saved'); H.close(); };
   const leave = () => H.ask({ title: 'Remove from this batch?', text: 'All past fees and payments stay on record. Which is the last month to charge?', acts: [{ label: H.monLong(M.mon), fn: () => end(M.mon) }, { label: H.monLong(H.addMon(M.mon, -1)), quiet: true, fn: () => end(H.addMon(M.mon, -1)) }] });
   const end = mon => { H.close(); H.save([['mem', id, H.closeSpans(m, mon, 'left')]], 'Removed from the batch'); };
   return html`<${Sheet} title=${`${M.S.stu[m.stu].name} · ${M.S.bat[m.bat].name}`} onSave=${save} foot=${open ? html`<${Btn} kind="danger" onClick=${leave}>Leave batch<//>` : html`<${Btn} onClick=${() => { H.save([['mem', id, H.openSpan(m, M.mon)]], 'Back in the batch'); H.close(); }}>Rejoin from ${H.monTiny(M.mon)}<//>`}>
-    <div class="two"><${Field} label="Monthly fee"><${MoneyIn} value=${f.fee} onChange=${v => up('fee', v)} /><//><${Field} label="New fee starts from" hint="Earlier months keep their old fee"><${H.MonIn} value=${f.from} onChange=${v => up('from', v)} from=${m.spans[0] ? m.spans[0].from : M.mon} to=${H.addMon(M.mon, 6)} /><//><${Field} label="Fee due on day"><${Select} value=${f.dueDay} onChange=${v => up('dueDay', v)} opts=${Array.from({ length: 31 }, (_, i) => String(i + 1))} /><//></div>
+    <div class="two"><${Field} label="Monthly fee"><${MoneyIn} value=${f.fee} onChange=${v => up('fee', v)} /><//><${Field} label="New fee starts from" hint="Earlier months keep their old fee"><${H.MonIn} value=${f.from} onChange=${v => up('from', v)} from=${m.spans[0] ? m.spans[0].from : M.mon} to=${H.addMon(M.mon, 6)} /><//><${Field} label="Fee due on day"><${Select} value=${f.dueDay} onChange=${v => up('dueDay', v)} opts=${Array.from({ length: 31 }, (_, i) => String(i + 1))} /><//><${Field} label="Joined the batch on" hint="Only a record. The month fees start from does not change."><${DateIn} value=${f.join} onChange=${v => up('join', v)} /><//></div>
     <h3>Fee history</h3><${Kv} rows=${m.fees.map(x => [say`From ${H.monLong(x.from)}`, H.money(x.fee)])} />${err ? html`<p class="err">${err}</p>` : null}<//>`;
 };
 S.invoice = ({ M, mem, mon }) => {
@@ -201,7 +207,7 @@ S.invoice = ({ M, mem, mon }) => {
     <div class="fig"><b class=${i.due ? 'warn' : 'good'}>${H.money(i.due)}</b><span>still due from ${i.stu.name}</span></div>
     <${Kv} rows=${[['Batch', i.bat.name], ['Fee', H.money(i.fee) + (i.adj ? ' (changed for this month)' : '')], ['Paid', H.money(i.paid)], ['Status', html`<${H.Tag} s=${i.status} />`], ['Due date', H.date(i.dueDate)], ov && ov.note && ['Reason', ov.note]]} />
     ${adj ? html`<div class="note"><p>For a discount, a half month or a waived fee. Only ${H.monLong(mon)} changes.</p><div class="two"><${Field} label="Fee for this month"><${MoneyIn} value=${f.fee} onChange=${v => up('fee', v)} /><//><${Field} label="Reason"><${Text} value=${f.note} onChange=${v => up('note', v)} /><//></div>${err ? html`<p class="err">${err}</p>` : null}</div>` : null}
-    ${i.pays.length ? html`<h3>Payments</h3>${i.pays.map(p => html`<${H.TxRow} key=${p.id} M=${M} x=${p} date=${true} />`)}` : null}<//>`;
+    ${i.pays.length ? html`<h3>Payments</h3><${H.PayRows} M=${M} list=${i.pays} />` : null}<div class="btns"><${Btn} icon="send" onClick=${() => { H.close(); H.open('msg', { id: i.stu.id }); }}>Send a message<//><${Btn} icon="user" onClick=${() => { H.close(); H.go('student', i.stu.id); }}>Open student<//></div><//>`;
 };
 
 /* ---- savings ---- */
