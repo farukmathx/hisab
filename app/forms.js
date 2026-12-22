@@ -143,7 +143,7 @@ S.student = ({ M, id, bat }) => {
 /* the whole batch on one screen: names and fees */
 const blankRows = n => Array.from({ length: n }, () => ({ k: H.id(), name: '', fee: '' }));
 S.roster = ({ M, bat }) => {
-  const b = M.S.bat[bat], [name, setName] = useState(b.name), [fee, setFee] = useState(b.fee ? show(b.fee) : ''), [err, setErr] = useState('');
+  const b = M.S.bat[bat], [name, setName] = useState(b.name), [fee, setFee] = useState(b.fee ? show(b.fee) : ''), [from, setFrom] = useState(M.mon), [err, setErr] = useState('');
   const [R, setR] = useState(() => { const old = M.mems.filter(m => m.bat === bat && H.isOpen(m)).map(m => ({ k: m.id, m, name: M.S.stu[m.stu].name, fee: show(H.feeAt(m, M.mon)) })).sort((x, y) => x.name.localeCompare(y.name)); return [...old, ...blankRows(Math.max(10 - old.length, 3))]; });
   const set = (k, p) => setR(R.map(r => r.k === k ? { ...r, ...p } : r));
   const save = () => {
@@ -159,10 +159,10 @@ S.roster = ({ M, bat }) => {
           const s = M.S.stu[r.m.stu];
           if (!t) { ch.push(['mem', r.m.id, null]); if (!M.mems.some(m => m.stu === s.id && m.id !== r.m.id)) ch.push(['stu', s.id, null]); continue; }
           if (t !== s.name) ch.push(['stu', s.id, { ...s, name: t }]);
-          if (f !== H.feeAt(r.m, M.mon)) ch.push(['mem', r.m.id, { ...r.m, fees: H.setFee(r.m.fees, M.mon, f) }]);
+          if (f !== H.feeAt(r.m, M.mon)) ch.push(['mem', r.m.id, { ...r.m, fees: H.setFee(r.m.fees, r.m.fees[0].from > M.mon ? r.m.fees[0].from : M.mon, f) }]);
         } else if (t) {
           const old = same && twin(t), k = old ? old.id : H.id(); if (!old) ch.push(['stu', k, { name: t, cls: b.cls || '', subj: b.subj || '' }]);
-          ch.push(['mem', H.id(), { stu: k, bat, dueDay: +M.prefs.dueDay, join: M.today, fees: [{ from: M.mon, fee: f }], spans: [{ from: M.mon, to: null }] }]);
+          ch.push(['mem', H.id(), { stu: k, bat, dueDay: +M.prefs.dueDay, join: from === M.mon ? M.today : H.monStart(from), fees: [{ from, fee: f }], spans: [{ from, to: null }] }]);
         }
       }
       if (ch.length) H.save(ch, 'List saved'); H.close();
@@ -170,7 +170,7 @@ S.roster = ({ M, bat }) => {
     const twin = t => M.stus.find(x => !x.arch && x.name.toLowerCase() === t.toLowerCase() && !M.mems.some(m => m.stu === x.id && m.bat === bat)), tw = R.filter(r => !r.m && r.name.trim() && twin(r.name.trim())).map(r => r.name.trim());
     tw.length ? H.ask({ title: 'Is this the same student?', text: say`Already in another batch: ${tw.join(', ')}.`, acts: [{ label: 'Yes, the same student', fn: () => put(true) }, { label: 'No, a different student', quiet: true, fn: () => put(false) }] }) : put(false);
   };
-  return html`<${Sheet} title="Names and fees" onSave=${save} extra=${html`<${Btn} icon="plus" onClick=${() => setR([...R, ...blankRows(10)])}>10 more rows<//>`}><div class="two"><${Field} label="Batch name"><${Text} value=${name} onChange=${setName} /><//><${Field} label="Fee for everyone"><${MoneyIn} value=${fee} onChange=${setFee} /><//></div>
+  return html`<${Sheet} title="Names and fees" onSave=${save} extra=${html`<${Btn} icon="plus" onClick=${() => setR([...R, ...blankRows(10)])}>10 more rows<//>`}><div class="two"><${Field} label="Batch name"><${Text} value=${name} onChange=${setName} /><//><${Field} label="Fee for everyone"><${MoneyIn} value=${fee} onChange=${setFee} /><//><${Field} label="First month to charge new names" wide=${true}><${H.MonIn} value=${from} onChange=${setFrom} from=${H.addMon(M.mon, -6)} to=${H.addMon(M.mon, 1)} /><//></div>
     <p class="mut">Write one name on each line. Leave the fee empty if it is the same for everyone. Empty lines are not saved.</p>
     <div class="rost">${R.map((r, i) => html`<div key=${r.k}><b>${H.dg(i + 1)}</b><${Text} aria-label="Student name" value=${r.name} onChange=${v => set(r.k, { name: v })} placeholder="Student name" /><${MoneyIn} aria-label="Monthly fee" value=${r.fee} onChange=${v => set(r.k, { fee: v })} placeholder=${fee || '0'} /></div>`)}</div>${err ? html`<p class="err" role="alert">${err}</p>` : null}<//>`;
 };

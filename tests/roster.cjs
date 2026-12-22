@@ -11,5 +11,9 @@ const id=await p.evaluate(()=>H.M.bats.find(b=>b.fee).id),open=()=>p.evaluate(b=
 await open();await p.waitForTimeout(150);await N.nth(0).fill('Sadia Islam');await N.nth(1).fill('1300');await N.nth(2).fill('');await save();await p.waitForTimeout(300);r=await st();A.deepEqual([r.s,r.e],[['Sadia Islam'],130000]);
 await p.evaluate(()=>{const m=H.M.mems[0];H.save([['tx',H.id(),{t:'tui',mem:m.id,stu:m.stu,bat:m.bat,mon:H.M.mon,amt:50000,acc:'cash',date:H.M.today}]],'x')});await open();await p.waitForTimeout(150);await N.nth(0).fill('');await save();await p.waitForTimeout(150);A(/ফি দিয়েছে/.test(await p.textContent('.sheet .err')));await p.evaluate(()=>H.close());
 const b2=await p.evaluate(()=>H.M.bats.find(b=>!b.fee).id);await p.evaluate(b=>H.open('roster',{bat:b}),b2);await p.waitForTimeout(150);await N.nth(0).fill('sadia islam');await save();await p.getByText('হ্যাঁ, একই ছাত্র').click();await p.waitForTimeout(300);A.deepEqual(await p.evaluate(()=>[H.M.stus.length,H.M.mems.length]),[1,2]);
+
+await p.evaluate(()=>{const b=H.M.bats.filter(b=>!b.fee)[1].id;window.b3=b;H.open('roster',{bat:b})});await p.waitForTimeout(150);await p.locator('.sheet select').first().selectOption(await p.evaluate(()=>H.addMon(H.M.mon,1)));await N.nth(0).fill('Next One');await N.nth(1).fill('900');await save();await p.waitForTimeout(300);
+await p.evaluate(()=>H.open('roster',{bat:b3}));await p.waitForTimeout(150);await N.nth(1).fill('950');await save();await p.waitForTimeout(300);
+A.deepEqual(await p.evaluate(()=>[H.M.roll(H.M.invs(H.M.mon,b3)).exp,H.M.roll(H.M.invs(H.addMon(H.M.mon,1),b3)).exp]),[0,95000]);
 console.log('ROSTER OK',p.errs);await br.close();srv.close()})().catch(e=>{console.error('FAIL',e);process.exit(1)});`;
 module._compile(c,__filename);

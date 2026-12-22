@@ -1059,6 +1059,7 @@ You have not recorded anything today. Add it in a few seconds. => আজ কি�
 Names and fees => নাম ও ফি
 Write names and fees => নাম ও ফি লিখুন
 Fee for everyone => সবার মাসিক ফি
+First month to charge new names => নতুন নামের ফি কোন মাস থেকে শুরু
 10 more rows => আরও ১০ লাইন
 Write one name on each line. Leave the fee empty if it is the same for everyone. Empty lines are not saved. => প্রতি লাইনে একজনের নাম লিখুন। ফি সবার সমান হলে পাশের ঘর খালি রাখুন। খালি লাইন জমা হবে না।
 {0} has paid fees, so the name cannot be cleared. Archive the student instead. => {0} ফি দিয়েছে, তাই নাম মোছা যাবে না। ছাত্রকে আর্কাইভ করুন।
