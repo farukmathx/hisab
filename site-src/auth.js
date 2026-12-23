@@ -11,11 +11,16 @@ const call = async (path, o = {}) => {
 };
 const token = async () => {
   if (!S) throw { code: 'revoked' }; if (Date.now() < S.exp - 60000) return S.at;
-  refreshing = refreshing || (async () => {
+  /* one tab at a time renews the sign-in; two at once could make the server cancel both */
+  const alone = f => navigator.locks ? navigator.locks.request('hisab-token', f) : f();
+  refreshing = refreshing || alone(async () => {
     const latest = LS.get(SK); if (latest && latest.rt !== S.rt && Date.now() < latest.exp - 60000) { S = latest; return S.at; }        // another tab already renewed it
     try { return keep(await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: S.rt }) })).at; }
-    catch (e) { if (e.code === 'refused') { keep(null); H.setU({}); } throw e; }
-  })().finally(() => refreshing = null);
+    catch (e) {
+      /* signed out only when the server says this sign-in is over; any other failure is tried again later */
+      if (e.code === 'refused' && /refresh_token|session_|user_not_found|user_banned|invalid_grant|validation_failed/.test(e.ec || '')) { keep(null); H.setU({}); throw e; }
+      throw e.code === 'refused' ? { ...e, code: 'unavailable' } : e; }
+  }).finally(() => refreshing = null);
   return refreshing;
 };
 const api = async (path, o = {}) => call(path, { ...o, headers: { ...o.headers, Authorization: 'Bearer ' + await token() } });
@@ -62,6 +67,8 @@ H.store.sub(() => plan());
 
 const msg = e => e.net ? 'No internet connection. Try again.' : e.status === 429 ? 'Too many tries. Wait a few minutes.' : { invalid_credentials: 'Wrong email or password', email_not_confirmed: 'Open the link in your email first, then sign in', user_already_exists: 'This email already has an account. Sign in instead.', weak_password: 'Use at least 8 characters' }[e.ec] || 'That did not work. Try again.';
 const go = () => { H.remote = remote(S.uid); H.store.start(); H.setU({}); };
+/* asks the phone not to throw away the sign-in and unsent entries when it runs low on space */
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
 let recover = false;
 const Login = () => {
   const [mode, setMode] = useState(recover ? 'new' : 'in'), [em, setEm] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState(''), [ok, setOk] = useState(''), [busy, setBusy] = useState(false), sw = m => { setMode(m); setErr(''); setOk(''); };

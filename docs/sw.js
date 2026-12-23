@@ -1,5 +1,5 @@
 /* Keeps the app shell for offline use and shows notifications. No personal records are cached here. */
-const V = 'hisab-c3164506d3', FILES = ['./', 'react.js', 'icons.js', 'i18n.js', 'bn.js', 'core.js', 'html.js', 'store.js', 'ui.js', 'forms.js', 'tick.js', 'nudge.js', 'people.js', 'klass.js', 'proof.js', 'pages.js', 'giving.js', 'tuition.js', 'reports.js', 'sample.js', 'help.js', 'config.js', 'auth.js', 'app.js', 'icon-192.png'];
+const V = 'hisab-b8a95f83eb', FILES = ['./', 'react.js', 'icons.js', 'i18n.js', 'bn.js', 'core.js', 'html.js', 'store.js', 'ui.js', 'forms.js', 'tick.js', 'nudge.js', 'people.js', 'klass.js', 'proof.js', 'pages.js', 'giving.js', 'tuition.js', 'reports.js', 'sample.js', 'help.js', 'config.js', 'auth.js', 'app.js', 'icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 /* after an update, open pages are told to reload; a page too old to understand is reloaded from here.
    That reload is not waited for: it needs this worker to be active first */
