@@ -1006,6 +1006,7 @@ The money goes back to your account balance. => টাকাটা আপনা�
 Write a new expense => নতুন খরচ লিখুন
 Spent today => আজ খরচ
 Day => দিন
+Day/Month/Year => দিন/মাস/বছর
 Day before yesterday => গত পরশু
 Spent on these, {0} => {0} এগুলোতে খরচ
 Nothing written yet. => এখনো কিছু লেখেননি।

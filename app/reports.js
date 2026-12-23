@@ -77,7 +77,7 @@ H.xlsx = sheets => {
 /* PDF: each A4 page is drawn on a canvas, so Bangla names and the Taka sign print correctly */
 H.pdf = async (list, top) => {
   const pages = [], sets = [].concat(list), fmt = (v, t) => H.inEnglish(() => H.fmt(v, t));
-  const F = '"Hind Siliguri","Noto Sans Bengali",sans-serif'; try { await Promise.all(['400 24px ' + F, '600 24px ' + F].map(f => document.fonts.load(f, 'Aa৳অ'))); } catch { }
+  const F = '"Noto Sans Bengali","Hind Siliguri",sans-serif'; try { await Promise.all(['400 24px ' + F, '600 24px ' + F].map(f => document.fonts.load(f, 'Aa৳অ১'))); } catch { }
   for (const r of sets) {
   const wide = r.cols.length > 6, W = wide ? 1754 : 1240, HH = wide ? 1240 : 1754, PX = 84, cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = W; cv.height = HH;
   const font = (w, s) => g.font = `${w} ${s}px ${F}`, S = 21, inner = W - PX * 2, all = [r.cols.map(c => c.n), ...r.rows.map(x => x.map((v, i) => fmt(v, r.cols[i].t))), ...(r.total ? [r.total.map((v, i) => fmt(v, r.cols[i].t))] : [])];

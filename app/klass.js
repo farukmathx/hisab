@@ -33,7 +33,7 @@ H.StudentAtt = ({ M, ms }) => { const L = ms.map(m => ({ m, t: H.attOf(M, m.id) 
 const BN = { 'Payment receipt': 'টাকা পাওয়ার রসিদ', 'Receipt no.': 'রসিদ নং', Date: 'তারিখ', Student: 'ছাত্র', Batch: 'ব্যাচ', 'Paid for': 'যে মাসের ফি', 'Amount received': 'পেয়েছি', Method: 'মাধ্যম', 'Still due': 'এখনো বাকি', 'Nothing due': 'কিছু বাকি নেই', 'Thank you.': 'ধন্যবাদ।', Teacher: 'শিক্ষক' };
 H.receiptOf = (M, id) => { const x = M.S.tx[id]; if (!x || x.t !== 'tui') return null; const D = H.studentRecord(M, x.stu), p = D.pays.find(q => q.l.some(y => y.id === id)); return p && { s: D.s, p, bat: [...new Set(p.l.map(y => M.S.bat[y.bat].name))].join(', '), no: p.date.slice(2).replace(/-/g, '') + '-' + String(p.id).slice(-4).toUpperCase() }; };
 H.receiptPng = async (M, id, lang) => {
-  const R = H.receiptOf(M, id), F = '"Hind Siliguri","Noto Sans Bengali",sans-serif'; try { await Promise.all(['400 24px ' + F, '600 24px ' + F].map(f => document.fonts.load(f, 'Aa৳অ'))); } catch { }
+  const R = H.receiptOf(M, id), F = '"Noto Sans Bengali","Hind Siliguri",sans-serif'; try { await Promise.all(['400 24px ' + F, '600 24px ' + F].map(f => document.fonts.load(f, 'Aa৳অ১'))); } catch { }
   const dict = H.dict; H.dict = lang === 'bn' ? H.BN : null;
   try {
     const T = k => lang === 'bn' ? BN[k] : k, mons = [...R.p.l].sort((a, b) => a.mon < b.mon ? -1 : 1), W = 1080, HH = 1010 + mons.length * 56 + (mons.length > 1 ? 10 : 0), cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = W; cv.height = HH;

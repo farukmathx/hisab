@@ -15,7 +15,7 @@ H.studentRecord = record;
 H.stamp = () => { const d = new Date(), h = d.getHours(); return `${H.date(H.iso(d))}, ${h % 12 || 12}:${H.pad(d.getMinutes())} ${h < 12 ? 'AM' : 'PM'}`; };
 /* the student's sheet: figures, every payment with its note, then every month */
 H.studentPdf = async (M, id) => H.pdfFile(await (async () => {
-  const D = record(M, id), F = '"Hind Siliguri","Noto Sans Bengali",sans-serif', W = 1240, HH = 1754, P = 84, IN = W - P * 2; try { await Promise.all(['400 24px ' + F, '600 24px ' + F].map(f => document.fonts.load(f, 'Aa৳অ'))); } catch { }
+  const D = record(M, id), F = '"Noto Sans Bengali","Hind Siliguri",sans-serif', W = 1240, HH = 1754, P = 84, IN = W - P * 2; try { await Promise.all(['400 24px ' + F, '600 24px ' + F].map(f => document.fonts.load(f, 'Aa৳অ১'))); } catch { }
   const cv = document.createElement('canvas'), g = cv.getContext('2d'), pages = []; cv.width = W; cv.height = HH; let y = 0;
   const E = f => H.inEnglish(f), font = (w, s) => g.font = `${w} ${s}px ${F}`, put = (t, x, yy, o = {}) => { font(o.w || 400, o.s || 22); g.fillStyle = o.c || '#14201b'; g.textAlign = o.r ? 'right' : 'left'; let s = String(t); if (o.max) while (s.length > 1 && g.measureText(s).width > o.max) s = s.slice(0, -2) + '…'; g.fillText(s, x, yy); }, line = (yy, c, h = 1) => { g.fillStyle = c; g.fillRect(P, yy, IN, h); };
   const wrap = (t, w, s) => { font(400, s); const out = []; for (const para of t.split('\n')) { let cur = ''; for (const word of para.split(' ')) { const n = cur ? cur + ' ' + word : word; if (g.measureText(n).width > w && cur) { out.push(cur); cur = word; } else cur = n; } out.push(cur); } return out; };
