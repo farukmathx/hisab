@@ -6,6 +6,7 @@ const show = p => p == null || p === '' ? '' : String(p / 100);
 const accOpts = (M, keep) => M.accs.filter(a => !a.arch || a.id === keep).map(a => [a.id, `${a.name} · ${H.money((M.st[a.id] || {}).bal || 0)}`]);
 const pmFor = (M, a) => H.PM_OF[a] || 'Other';
 const lastAcc = M => { const x = M.txs.reduce((a, b) => ['exp', 'inc', 'tui'].includes(b.t) && (!a || (b.c || 0) > (a.c || 0)) ? b : a, null); const a = M.prefs.defAcc; return M.acc[a] && !M.acc[a].arch ? a : x ? x.acc : 'cash'; };
+Object.assign(H, { pmFor, lastAcc });
 const need = (v, what = 'an amount') => { const p = H.parse(v); return !(p > 0) ? say`Enter ${what} above zero` : ''; };
 const MAXD = () => H.addDays(H.iso(new Date()), 366);
 
